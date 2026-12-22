@@ -6,7 +6,8 @@
 (() => {
   const CANVAS_WIDTH = 960;
   const CANVAS_HEIGHT = 600;
-  const SCAN_RANGE = 68;
+  const SCAN_RANGE = 72;
+  const DETECT_RANGE = 185;
   const PLAYER_RADIUS = 16;
   const PLAYER_SPEED = 225;
 
@@ -130,7 +131,7 @@
     obstacles: [],
     particles: [],
     floatingTexts: [],
-    scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: SCAN_RANGE + 14 }
+    scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: DETECT_RANGE, fieldTimer: 0 }
   };
 
   function getCurrentLevel() {
@@ -245,11 +246,12 @@
     state.player.walkCycle = 0;
 
     state.obstacles = level.obstacles.map((o) => ({ ...o }));
-    state.clues = level.clues.map((c) => ({ ...c, tagged: false }));
+    state.clues = level.clues.map((c) => ({ ...c, tagged: false, highlightTimer: 0 }));
     state.hazards = level.hazards.map((h) => ({ ...h }));
     state.particles = [];
     state.floatingTexts = [];
     state.scanPulse.active = false;
+    state.scanPulse.fieldTimer = 0;
 
     evidenceLog.textContent = "Move near a pulsing pollution source and press Space or E to scan.";
   }
@@ -337,9 +339,12 @@
     state.scanPulse.active = true;
     state.scanPulse.x = state.player.x;
     state.scanPulse.y = state.player.y;
-    state.scanPulse.radius = 12;
+    state.scanPulse.radius = 14;
+    state.scanPulse.fieldTimer = 0.95;
+    spawnParticles(state.player.x, state.player.y, "#38bdf8", 10);
 
     let taggedAny = false;
+    let detectedAny = false;
     for (const clue of state.clues) {
       if (clue.tagged) continue;
       const dx = clue.x - state.player.x;
@@ -347,16 +352,23 @@
       const dist = Math.hypot(dx, dy);
       if (dist <= SCAN_RANGE + clue.radius * 0.45) {
         clue.tagged = true;
+        clue.highlightTimer = 0;
         taggedAny = true;
         state.levelScore += clue.points;
         SoundFX.tag();
         spawnParticles(clue.x, clue.y, "#22c55e", 18);
         addFloatingText(clue.x, clue.y - 24, `+${clue.points} ${clue.name}`, "#4ade80");
         evidenceLog.textContent = `${clue.name}: ${clue.fact}`;
+      } else if (dist <= DETECT_RANGE) {
+        clue.highlightTimer = 3.0;
+        detectedAny = true;
+        spawnParticles(clue.x, clue.y, "#38bdf8", 8);
       }
     }
 
-    if (!taggedAny) {
+    if (!taggedAny && detectedAny) {
+      addFloatingText(state.player.x, state.player.y - 26, "Clue Detected! Move closer", "#38bdf8");
+    } else if (!taggedAny) {
       addFloatingText(state.player.x, state.player.y - 26, "Scanning...", "#38bdf8");
     }
 
@@ -632,9 +644,19 @@
       }
     }
 
-    // Update scan pulse
+    // Update clue highlight timers
+    for (const clue of state.clues) {
+      if (clue.highlightTimer > 0) {
+        clue.highlightTimer = Math.max(0, clue.highlightTimer - dt);
+      }
+    }
+
+    // Update scan pulse & visible scanner field
+    if (state.scanPulse.fieldTimer > 0) {
+      state.scanPulse.fieldTimer = Math.max(0, state.scanPulse.fieldTimer - dt);
+    }
     if (state.scanPulse.active) {
-      state.scanPulse.radius += 260 * dt;
+      state.scanPulse.radius += 360 * dt;
       if (state.scanPulse.radius >= state.scanPulse.maxRadius) {
         state.scanPulse.active = false;
       }
@@ -989,14 +1011,56 @@
   function drawClues() {
     for (const clue of state.clues) {
       const pulse = 1 + Math.sin(state.elapsed * 4.5) * 0.12;
+      const isHighlighted = !clue.tagged && clue.highlightTimer > 0;
+
+      // Highlight glow & rotating target reticle when detected by scanner
+      if (isHighlighted) {
+        const hAlpha = Math.min(1, clue.highlightTimer / 0.8);
+        ctx.save();
+        ctx.globalAlpha = hAlpha;
+
+        // Cyan detection aura
+        const aura = ctx.createRadialGradient(clue.x, clue.y, 6, clue.x, clue.y, clue.radius + 20);
+        aura.addColorStop(0, "rgba(56, 189, 248, 0.45)");
+        aura.addColorStop(1, "rgba(56, 189, 248, 0)");
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(clue.x, clue.y, clue.radius + 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating 4-corner scanner brackets
+        ctx.translate(clue.x, clue.y);
+        ctx.rotate(state.elapsed * 1.8);
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 2.5;
+        const r = clue.radius + 8;
+        const len = 8;
+        [
+          [-r, -r, 1, 1],
+          [r, -r, -1, 1],
+          [r, r, -1, -1],
+          [-r, r, 1, -1]
+        ].forEach(([cx, cy, sx, sy]) => {
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + sy * len);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx + sx * len, cy);
+          ctx.stroke();
+        });
+        ctx.restore();
+      }
 
       // Outer indicator ring
       ctx.beginPath();
       ctx.arc(clue.x, clue.y, clue.radius * (clue.tagged ? 1 : pulse), 0, Math.PI * 2);
-      ctx.fillStyle = clue.tagged ? "rgba(34, 197, 94, 0.18)" : "rgba(245, 158, 11, 0.22)";
+      ctx.fillStyle = clue.tagged
+        ? "rgba(34, 197, 94, 0.18)"
+        : isHighlighted
+          ? "rgba(56, 189, 248, 0.28)"
+          : "rgba(245, 158, 11, 0.22)";
       ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = clue.tagged ? "#22c55e" : "#f59e0b";
+      ctx.lineWidth = isHighlighted ? 3 : 2.5;
+      ctx.strokeStyle = clue.tagged ? "#22c55e" : isHighlighted ? "#38bdf8" : "#f59e0b";
       ctx.stroke();
 
       // Core icon by pollution type
@@ -1180,13 +1244,59 @@
   }
 
   function drawScanPulse() {
+    // Visible scanning radius field around the detective when SPACE scanner is activated
+    if (state.scanPulse.fieldTimer > 0) {
+      const fieldAlpha = Math.min(1, state.scanPulse.fieldTimer / 0.35);
+      const px = state.player.x;
+      const py = state.player.y;
+
+      ctx.save();
+      ctx.globalAlpha = fieldAlpha;
+
+      // Translucent tag-range disc
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.beginPath();
+      ctx.arc(px, py, SCAN_RANGE, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dashed scanning radius boundary
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.85)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.lineDashOffset = -state.elapsed * 24;
+      ctx.beginPath();
+      ctx.arc(px, py, SCAN_RANGE, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Rotating radar sweep wedge
+      const sweepAngle = state.elapsed * 6;
+      ctx.fillStyle = "rgba(56, 189, 248, 0.18)";
+      ctx.beginPath();
+      ctx.moveTo(px, py);
+      ctx.arc(px, py, SCAN_RANGE, sweepAngle, sweepAngle + 0.65);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    // Expanding sonar detection wave
     if (!state.scanPulse.active) return;
-    const alpha = 1 - state.scanPulse.radius / state.scanPulse.maxRadius;
-    ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+    const alpha = Math.max(0, 1 - state.scanPulse.radius / state.scanPulse.maxRadius);
+    ctx.strokeStyle = `rgba(56, 189, 248, ${alpha * 0.9})`;
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(state.scanPulse.x, state.scanPulse.y, state.scanPulse.radius, 0, Math.PI * 2);
     ctx.stroke();
+
+    if (state.scanPulse.radius > 28) {
+      ctx.strokeStyle = `rgba(125, 211, 252, ${alpha * 0.45})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(state.scanPulse.x, state.scanPulse.y, state.scanPulse.radius - 20, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   }
 
   function drawParticlesAndText() {
