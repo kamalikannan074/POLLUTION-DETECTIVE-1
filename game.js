@@ -491,7 +491,11 @@
   }
 
   function spawnParticles(x, y, color, count = 14) {
+    const MAX_PARTICLES = 90;
     for (let i = 0; i < count; i++) {
+      if (state.particles.length >= MAX_PARTICLES) {
+        state.particles.shift();
+      }
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
       const speed = 40 + Math.random() * 90;
       state.particles.push({
@@ -1279,9 +1283,11 @@
 
           for (let p = 0; p < 3; p++) {
             const age = (state.elapsed * 0.7 + p * 0.33 + idx * 0.2) % 1;
-            ctx.fillStyle = `rgba(148, 163, 184, ${(1 - age) * 0.45})`;
+            const driftX = getCurrentLevel().theme.hasWind ? Math.cos(state.wind.angle) * age * 34 : age * 26;
+            const driftY = getCurrentLevel().theme.hasWind ? Math.sin(state.wind.angle) * age * 18 - age * 20 : -age * 24;
+            ctx.fillStyle = `rgba(148, 163, 184, ${(1 - age) * 0.48})`;
             ctx.beginPath();
-            ctx.arc(stackX + age * 26, obs.y - 16 - age * 24, 6 + age * 8, 0, Math.PI * 2);
+            ctx.arc(stackX + driftX, obs.y - 16 + driftY, 6 + age * 9, 0, Math.PI * 2);
             ctx.fill();
           }
         });
@@ -1529,6 +1535,16 @@
       ctx.strokeStyle = h.kind === "sludge" ? "rgba(163, 230, 53, 0.5)" : "rgba(216, 180, 254, 0.5)";
       ctx.lineWidth = 1.5;
       ctx.stroke();
+
+      // Subtle rising toxic bubbles inside sludge puddles
+      if (h.kind === "sludge") {
+        ctx.fillStyle = "rgba(236, 252, 203, 0.65)";
+        const bx = h.x + Math.sin(state.elapsed * 2.6 + h.y) * (h.radius * 0.38);
+        const by = h.y + Math.cos(state.elapsed * 3.1 + h.x) * (h.radius * 0.28);
+        ctx.beginPath();
+        ctx.arc(bx, by, 2.5 + ((Math.sin(state.elapsed * 6 + h.x) + 1) * 1.2), 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
   }
 
