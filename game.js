@@ -62,10 +62,12 @@
   const resultTotalScore = document.getElementById("resultTotalScore");
   const btnNextAction = document.getElementById("btnNextAction");
 
-  // Synthesized Web Audio SFX (zero external audio dependencies)
+  // Synthesized Web Audio SFX & Ambient Background Music (zero external audio dependencies)
   const SoundFX = {
     ctx: null,
     muted: false,
+    bgmTimer: null,
+    bgmStep: 0,
     ensureContext() {
       if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -74,6 +76,25 @@
       if (this.ctx && this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
+    },
+    startMusic() {
+      if (this.bgmTimer || this.muted) return;
+      const notes = [196.0, 246.94, 293.66, 220.0, 261.63, 329.63];
+      this.bgmTimer = setInterval(() => {
+        if (this.muted || state.mode !== "PLAYING") return;
+        const note = notes[this.bgmStep % notes.length];
+        this.playTone(note, 0.9, "sine", 0.025);
+        this.bgmStep += 1;
+      }, 1350);
+    },
+    stopMusic() {
+      if (this.bgmTimer) {
+        clearInterval(this.bgmTimer);
+        this.bgmTimer = null;
+      }
+    },
+    warning() {
+      this.playTone(440, 0.12, "square", 0.05, 360);
     },
     playTone(freq, duration, type = "sine", volume = 0.12, slideTo = null) {
       if (this.muted) return;
@@ -341,6 +362,7 @@
 
   function startPlaying() {
     state.mode = "PLAYING";
+    SoundFX.startMusic();
     showOverlay(null);
     updateHUD();
   }
@@ -1813,6 +1835,23 @@
     ctx.restore();
   }
 
+  function drawWarningVignette() {
+    if (state.mode !== "PLAYING") return;
+    const lowHealth = state.player.health <= 30;
+    const lowTime = state.timeLeft <= 15 && state.timeLeft > 0;
+    if (!lowHealth && !lowTime) return;
+
+    const pulse = (Math.sin(state.elapsed * 6) + 1) * 0.5;
+    const alpha = 0.14 + pulse * 0.18;
+    ctx.save();
+    ctx.strokeStyle = lowHealth
+      ? `rgba(239, 68, 68, ${alpha})`
+      : `rgba(245, 158, 11, ${alpha})`;
+    ctx.lineWidth = 18;
+    ctx.strokeRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    ctx.restore();
+  }
+
   function render() {
     const level = getCurrentLevel();
     drawBackground(level);
@@ -1825,6 +1864,7 @@
     drawParticlesAndText();
     drawWindIndicator(level);
     drawTutorialBanner(level);
+    drawWarningVignette();
   }
 
   // Main Loop
@@ -1882,6 +1922,11 @@
 
   btnMute.addEventListener("click", () => {
     SoundFX.muted = !SoundFX.muted;
+    if (SoundFX.muted) {
+      SoundFX.stopMusic();
+    } else if (state.mode === "PLAYING") {
+      SoundFX.startMusic();
+    }
     btnMute.textContent = SoundFX.muted ? "🔇 Muted" : "🔊 Sound";
   });
 

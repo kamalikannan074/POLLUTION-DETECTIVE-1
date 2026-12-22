@@ -74,7 +74,7 @@ window.GAME_LEVELS = [
     location: "Green River Valley — Crisis Zone",
     briefing:
       "Chemical foam, factory smog, and illegal dumping have hit Green River Valley. Investigate the marked valley zone, riverbanks, and factory perimeter to tag all 4 pollution sources!",
-    timeLimit: 80,
+    timeLimit: 85,
     theme: {
       ground: "#1d3b2a",
       groundDetail: "#244734",
@@ -198,7 +198,7 @@ window.GAME_LEVELS = [
     location: "Ironworks Industrial District",
     briefing:
       "Air quality sensors spiked overnight near the old warehouses. Track down all 5 real pollution violations while ignoring misleading decoy signals!",
-    timeLimit: 85,
+    timeLimit: 95,
     theme: {
       ground: "#262a34",
       groundDetail: "#2f3542",
@@ -302,7 +302,7 @@ window.GAME_LEVELS = [
     location: "Eastbay Commercial Docks",
     briefing:
       "A nocturnal oil sheen has coated the harbor piers. Gather evidence on all 5 maritime pollution sources before the tide carries the contamination out to sea.",
-    timeLimit: 90,
+    timeLimit: 100,
     theme: {
       ground: "#1e293b",
       groundDetail: "#334155",
@@ -384,7 +384,7 @@ window.GAME_LEVELS = [
     location: "Whispering Woods Reserve",
     briefing:
       "Trees are dying across Whispering Woods. Use your SPACE scanner to reveal hidden chemical evidence buried in contaminated soil, and dodge toxic puddles!",
-    timeLimit: 95,
+    timeLimit: 105,
     theme: {
       ground: "#223020",
       groundDetail: "#2a3b26",
@@ -463,7 +463,7 @@ window.GAME_LEVELS = [
     location: "Metro Smog District",
     briefing:
       "Heavy smog blankets the city! Watch the changing wind direction, press SPACE for an air-quality scan to trace the plume upwind, and tag all responsible emission sources.",
-    timeLimit: 100,
+    timeLimit: 110,
     theme: {
       ground: "#1f2430",
       groundDetail: "#272e3d",
@@ -550,7 +550,7 @@ window.GAME_LEVELS = [
     location: "City, River & Forest Nexus",
     briefing:
       "The final investigation! River, Forest, and City pollution are all connected. Investigate all 3 zones, trace the wind, scan hidden forest waste, and shut down every active source!",
-    timeLimit: 120,
+    timeLimit: 135,
     theme: {
       ground: "#1e3226",
       groundDetail: "#253e2f",
