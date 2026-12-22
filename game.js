@@ -1,0 +1,815 @@
+/**
+ * Pollution Detective — Phase 1 Canvas Engine
+ * Pure Vanilla JavaScript + HTML5 Canvas
+ */
+
+(() => {
+  const CANVAS_WIDTH = 960;
+  const CANVAS_HEIGHT = 600;
+  const SCAN_RANGE = 68;
+  const PLAYER_RADIUS = 16;
+  const PLAYER_SPEED = 225;
+
+  // DOM Elements
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  const hudLevel = document.getElementById("hudLevel");
+  const hudClues = document.getElementById("hudClues");
+  const hudScore = document.getElementById("hudScore");
+  const hudTime = document.getElementById("hudTime");
+  const hudHealthBar = document.getElementById("hudHealthBar");
+  const evidenceLog = document.getElementById("evidenceLog");
+
+  const btnMute = document.getElementById("btnMute");
+  const btnPause = document.getElementById("btnPause");
+
+  const overlayMenu = document.getElementById("overlayMenu");
+  const overlayBriefing = document.getElementById("overlayBriefing");
+  const overlayPause = document.getElementById("overlayPause");
+  const overlayResult = document.getElementById("overlayResult");
+
+  const briefingLocation = document.getElementById("briefingLocation");
+  const briefingTitle = document.getElementById("briefingTitle");
+  const briefingText = document.getElementById("briefingText");
+  const briefingClues = document.getElementById("briefingClues");
+  const briefingTime = document.getElementById("briefingTime");
+
+  const resultEyebrow = document.getElementById("resultEyebrow");
+  const resultTitle = document.getElementById("resultTitle");
+  const resultMessage = document.getElementById("resultMessage");
+  const resultScore = document.getElementById("resultScore");
+  const resultTotalScore = document.getElementById("resultTotalScore");
+  const btnNextAction = document.getElementById("btnNextAction");
+
+  // Synthesized Web Audio SFX (zero external audio dependencies)
+  const SoundFX = {
+    ctx: null,
+    muted: false,
+    ensureContext() {
+      if (!this.ctx && (window.AudioContext || window.webkitAudioContext)) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        this.ctx = new AudioCtx();
+      }
+      if (this.ctx && this.ctx.state === "suspended") {
+        this.ctx.resume().catch(() => {});
+      }
+    },
+    playTone(freq, duration, type = "sine", volume = 0.12, slideTo = null) {
+      if (this.muted) return;
+      this.ensureContext();
+      if (!this.ctx) return;
+
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+      }
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration);
+    },
+    scan() {
+      this.playTone(520, 0.14, "sine", 0.08, 780);
+    },
+    tag() {
+      this.playTone(587, 0.1, "triangle", 0.14);
+      setTimeout(() => this.playTone(880, 0.18, "triangle", 0.14), 85);
+    },
+    hit() {
+      this.playTone(190, 0.22, "sawtooth", 0.12, 95);
+    },
+    win() {
+      [523, 659, 784, 1046].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.2, "triangle", 0.12), i * 110);
+      });
+    },
+    lose() {
+      [330, 277, 220].forEach((f, i) => {
+        setTimeout(() => this.playTone(f, 0.25, "sawtooth", 0.09), i * 140);
+      });
+    }
+  };
+
+  // Game State
+  const state = {
+    mode: "MENU", // MENU | BRIEFING | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
+    levelIndex: 0,
+    totalScore: 0,
+    levelScore: 0,
+    timeLeft: 0,
+    elapsed: 0,
+    keys: new Set(),
+    player: {
+      x: 100,
+      y: 100,
+      vx: 0,
+      vy: 0,
+      facingX: 1,
+      facingY: 0,
+      health: 100,
+      maxHealth: 100,
+      invulnTimer: 0,
+      walkCycle: 0
+    },
+    clues: [],
+    hazards: [],
+    obstacles: [],
+    particles: [],
+    floatingTexts: [],
+    scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: SCAN_RANGE + 14 }
+  };
+
+  function getCurrentLevel() {
+    return window.GAME_LEVELS[state.levelIndex];
+  }
+
+  function showOverlay(targetOverlay) {
+    [overlayMenu, overlayBriefing, overlayPause, overlayResult].forEach((el) => {
+      el.classList.toggle("active", el === targetOverlay);
+    });
+  }
+
+  function updateHUD() {
+    const level = getCurrentLevel();
+    const taggedCount = state.clues.filter((c) => c.tagged).length;
+
+    hudLevel.textContent = state.mode === "MENU" ? "—" : `${level.id}/${window.GAME_LEVELS.length}`;
+    hudClues.textContent = `${taggedCount} / ${state.clues.length}`;
+    hudScore.textContent = `${state.totalScore + state.levelScore}`;
+    hudTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
+
+    const pct = Math.max(0, Math.min(100, (state.player.health / state.player.maxHealth) * 100));
+    hudHealthBar.style.width = `${pct}%`;
+    if (pct > 55) {
+      hudHealthBar.style.background = "linear-gradient(90deg, #22c55e, #4ade80)";
+    } else if (pct > 25) {
+      hudHealthBar.style.background = "linear-gradient(90deg, #f59e0b, #fbbf24)";
+    } else {
+      hudHealthBar.style.background = "linear-gradient(90deg, #ef4444, #f87171)";
+    }
+
+    btnPause.disabled = state.mode !== "PLAYING" && state.mode !== "PAUSED";
+    btnPause.textContent = state.mode === "PAUSED" ? "▶ Resume" : "⏸ Pause";
+  }
+
+  function loadLevelBriefing(index) {
+    state.levelIndex = index;
+    const level = getCurrentLevel();
+    state.mode = "BRIEFING";
+
+    briefingLocation.textContent = level.location;
+    briefingTitle.textContent = level.title;
+    briefingText.textContent = level.briefing;
+    briefingClues.textContent = level.clues.length;
+    briefingTime.textContent = `${level.timeLimit}s`;
+
+    // Pre-populate state for background preview behind briefing
+    setupLevelEntities(level);
+    showOverlay(overlayBriefing);
+    updateHUD();
+  }
+
+  function setupLevelEntities(level) {
+    state.levelScore = 0;
+    state.timeLeft = level.timeLimit;
+    state.player.x = level.playerStart.x;
+    state.player.y = level.playerStart.y;
+    state.player.health = 100;
+    state.player.invulnTimer = 0;
+    state.player.facingX = 1;
+    state.player.facingY = 0;
+
+    state.obstacles = level.obstacles.map((o) => ({ ...o }));
+    state.clues = level.clues.map((c) => ({ ...c, tagged: false }));
+    state.hazards = level.hazards.map((h) => ({ ...h }));
+    state.particles = [];
+    state.floatingTexts = [];
+    state.scanPulse.active = false;
+
+    evidenceLog.textContent = "Move near a pulsing pollution source and press Space or E to scan.";
+  }
+
+  function startPlaying() {
+    state.mode = "PLAYING";
+    showOverlay(null);
+    updateHUD();
+  }
+
+  function togglePause() {
+    if (state.mode === "PLAYING") {
+      state.mode = "PAUSED";
+      showOverlay(overlayPause);
+    } else if (state.mode === "PAUSED") {
+      state.mode = "PLAYING";
+      showOverlay(null);
+    }
+    updateHUD();
+  }
+
+  function endLevel(success, reason) {
+    if (success) {
+      const timeBonus = Math.ceil(state.timeLeft) * 5;
+      state.levelScore += timeBonus;
+      state.totalScore += state.levelScore;
+
+      const isLastLevel = state.levelIndex >= window.GAME_LEVELS.length - 1;
+      state.mode = isLastLevel ? "VICTORY" : "LEVEL_COMPLETE";
+      SoundFX.win();
+
+      resultEyebrow.textContent = isLastLevel ? "All Cases Solved" : "Case Closed";
+      resultTitle.textContent = isLastLevel ? "Chief Pollution Detective!" : "Site Cleared!";
+      resultMessage.textContent = isLastLevel
+        ? `You uncovered every environmental violation across all ${window.GAME_LEVELS.length} sites (includes +${timeBonus} time bonus).`
+        : `All pollution sources tagged with ${Math.ceil(state.timeLeft)}s remaining (+${timeBonus} time bonus).`;
+      btnNextAction.textContent = isLastLevel ? "Play Again" : "Next Case";
+    } else {
+      state.mode = "GAME_OVER";
+      SoundFX.lose();
+
+      resultEyebrow.textContent = "Case Incomplete";
+      resultTitle.textContent = "Investigation Halted";
+      resultMessage.textContent = reason || "Your air mask failed before all evidence was collected.";
+      btnNextAction.textContent = "Retry Case";
+    }
+
+    resultScore.textContent = state.levelScore;
+    resultTotalScore.textContent = state.totalScore;
+    showOverlay(overlayResult);
+    updateHUD();
+  }
+
+  function spawnParticles(x, y, color, count = 14) {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const speed = 40 + Math.random() * 90;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.55 + Math.random() * 0.35,
+        maxLife: 0.9,
+        size: 3 + Math.random() * 3,
+        color
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = "#f8fafc") {
+    state.floatingTexts.push({
+      x,
+      y,
+      text,
+      color,
+      life: 1.15
+    });
+  }
+
+  function triggerScan() {
+    if (state.mode !== "PLAYING") return;
+
+    SoundFX.scan();
+    state.scanPulse.active = true;
+    state.scanPulse.x = state.player.x;
+    state.scanPulse.y = state.player.y;
+    state.scanPulse.radius = 12;
+
+    let taggedAny = false;
+    for (const clue of state.clues) {
+      if (clue.tagged) continue;
+      const dx = clue.x - state.player.x;
+      const dy = clue.y - state.player.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= SCAN_RANGE + clue.radius * 0.45) {
+        clue.tagged = true;
+        taggedAny = true;
+        state.levelScore += clue.points;
+        SoundFX.tag();
+        spawnParticles(clue.x, clue.y, "#22c55e", 18);
+        addFloatingText(clue.x, clue.y - 24, `+${clue.points} ${clue.name}`, "#4ade80");
+        evidenceLog.textContent = `${clue.name}: ${clue.fact}`;
+      }
+    }
+
+    if (!taggedAny) {
+      addFloatingText(state.player.x, state.player.y - 26, "Scanning...", "#38bdf8");
+    }
+
+    updateHUD();
+
+    // Check if all clues in current level are tagged
+    if (state.clues.every((c) => c.tagged)) {
+      setTimeout(() => {
+        if (state.mode === "PLAYING") {
+          endLevel(true);
+        }
+      }, 450);
+    }
+  }
+
+  // Circle vs Rectangle collision resolution
+  function resolveCircleRect(circleX, circleY, radius, rect) {
+    const closestX = Math.max(rect.x, Math.min(circleX, rect.x + rect.w));
+    const closestY = Math.max(rect.y, Math.min(circleY, rect.y + rect.h));
+    const dx = circleX - closestX;
+    const dy = circleY - closestY;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const overlap = radius - dist;
+      return {
+        x: circleX + (dx / dist) * overlap,
+        y: circleY + (dy / dist) * overlap
+      };
+    }
+    return { x: circleX, y: circleY };
+  }
+
+  function update(dt) {
+    state.elapsed += dt;
+
+    if (state.mode !== "PLAYING") return;
+
+    // Countdown timer
+    state.timeLeft -= dt;
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0;
+      endLevel(false, "Time ran out before all pollution sources were documented.");
+      return;
+    }
+
+    // Player movement
+    let moveX = 0;
+    let moveY = 0;
+    if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) moveX -= 1;
+    if (state.keys.has("ArrowRight") || state.keys.has("KeyD")) moveX += 1;
+    if (state.keys.has("ArrowUp") || state.keys.has("KeyW")) moveY -= 1;
+    if (state.keys.has("ArrowDown") || state.keys.has("KeyS")) moveY += 1;
+
+    if (moveX !== 0 || moveY !== 0) {
+      const len = Math.hypot(moveX, moveY);
+      moveX /= len;
+      moveY /= len;
+      state.player.facingX = moveX;
+      state.player.facingY = moveY;
+      state.player.walkCycle += dt * 10;
+    }
+
+    state.player.x += moveX * PLAYER_SPEED * dt;
+    state.player.y += moveY * PLAYER_SPEED * dt;
+
+    // Keep player inside canvas bounds
+    state.player.x = Math.max(PLAYER_RADIUS + 6, Math.min(CANVAS_WIDTH - PLAYER_RADIUS - 6, state.player.x));
+    state.player.y = Math.max(PLAYER_RADIUS + 6, Math.min(CANVAS_HEIGHT - PLAYER_RADIUS - 6, state.player.y));
+
+    // Resolve obstacle collisions
+    for (const obs of state.obstacles) {
+      const resolved = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, obs);
+      state.player.x = resolved.x;
+      state.player.y = resolved.y;
+    }
+
+    // Invulnerability timer
+    if (state.player.invulnTimer > 0) {
+      state.player.invulnTimer -= dt;
+    }
+
+    // Update hazards and check player damage
+    for (const h of state.hazards) {
+      h.x += h.vx * dt;
+      h.y += h.vy * dt;
+
+      if (h.minX !== undefined && (h.x < h.minX || h.x > h.maxX)) {
+        h.vx *= -1;
+        h.x = Math.max(h.minX, Math.min(h.maxX, h.x));
+      }
+      if (h.minY !== undefined && (h.y < h.minY || h.y > h.maxY)) {
+        h.vy *= -1;
+        h.y = Math.max(h.minY, Math.min(h.maxY, h.y));
+      }
+
+      const dist = Math.hypot(h.x - state.player.x, h.y - state.player.y);
+      if (dist < h.radius + PLAYER_RADIUS - 4 && state.player.invulnTimer <= 0) {
+        state.player.health = Math.max(0, state.player.health - h.damage);
+        state.player.invulnTimer = 1.0;
+        SoundFX.hit();
+        spawnParticles(state.player.x, state.player.y, "#ef4444", 12);
+        addFloatingText(state.player.x, state.player.y - 24, `-${h.damage} Mask`, "#f87171");
+
+        if (state.player.health <= 0) {
+          endLevel(false, "Your air mask filter was overwhelmed by toxic hazards.");
+          return;
+        }
+      }
+    }
+
+    // Update scan pulse
+    if (state.scanPulse.active) {
+      state.scanPulse.radius += 260 * dt;
+      if (state.scanPulse.radius >= state.scanPulse.maxRadius) {
+        state.scanPulse.active = false;
+      }
+    }
+
+    // Update particles
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= dt;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Update floating texts
+    for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+      const ft = state.floatingTexts[i];
+      ft.y -= 28 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+    }
+
+    updateHUD();
+  }
+
+  // Rendering Helpers
+  function drawBackground(level) {
+    const { theme } = level;
+    ctx.fillStyle = theme.ground;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+    // Subtle ground grid / texture
+    ctx.strokeStyle = theme.groundDetail;
+    ctx.lineWidth = 1;
+    for (let x = 0; x < CANVAS_WIDTH; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, CANVAS_HEIGHT);
+      ctx.stroke();
+    }
+    for (let y = 0; y < CANVAS_HEIGHT; y += 48) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(CANVAS_WIDTH, y);
+      ctx.stroke();
+    }
+
+    // Zone (river, road, or harbor water)
+    const zr = theme.zoneRect;
+    ctx.fillStyle = theme.zoneColor;
+    ctx.fillRect(zr.x, zr.y, zr.w, zr.h);
+
+    if (theme.zoneType === "river" || theme.zoneType === "harbor") {
+      // Animated water ripples
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 8; i++) {
+        const rx = ((i * 140 + state.elapsed * 28) % (CANVAS_WIDTH + 80)) - 40;
+        const ry = zr.y + 24 + (i % 3) * (zr.h / 3.5);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + 42, ry);
+        ctx.stroke();
+      }
+
+      if (theme.zoneType === "river") {
+        // Wooden footbridges
+        [240, 700].forEach((bx) => {
+          ctx.fillStyle = "#78350f";
+          ctx.fillRect(bx, zr.y - 6, 70, zr.h + 12);
+          ctx.fillStyle = "#92400e";
+          for (let py = zr.y; py < zr.y + zr.h; py += 14) {
+            ctx.fillRect(bx + 4, py, 62, 9);
+          }
+        });
+      }
+    } else if (theme.zoneType === "road") {
+      // Dashed yellow road divider
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 4;
+      ctx.setLineDash([24, 18]);
+      ctx.beginPath();
+      ctx.moveTo(0, zr.y + zr.h / 2);
+      ctx.lineTo(CANVAS_WIDTH, zr.y + zr.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+
+  function drawObstacles() {
+    for (const obs of state.obstacles) {
+      // Drop shadow
+      ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+      ctx.fillRect(obs.x + 5, obs.y + 6, obs.w, obs.h);
+
+      if (obs.kind === "building") {
+        ctx.fillStyle = "#334155";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+      } else if (obs.kind === "trees") {
+        ctx.fillStyle = "#14532d";
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 16);
+        ctx.fill();
+        ctx.fillStyle = "#166534";
+        ctx.beginPath();
+        ctx.arc(obs.x + obs.w * 0.35, obs.y + obs.h * 0.45, 22, 0, Math.PI * 2);
+        ctx.arc(obs.x + obs.w * 0.68, obs.y + obs.h * 0.55, 20, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (obs.kind === "crates") {
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+        ctx.strokeStyle = "#b45309";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(obs.x + 3, obs.y + 3, obs.w - 6, obs.h - 6);
+      } else {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+      }
+
+      if (obs.label) {
+        ctx.fillStyle = "rgba(248, 250, 252, 0.72)";
+        ctx.font = "600 11px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(obs.label, obs.x + obs.w / 2, obs.y + obs.h / 2 + 4);
+      }
+    }
+  }
+
+  function drawClues() {
+    for (const clue of state.clues) {
+      const pulse = 1 + Math.sin(state.elapsed * 4.5) * 0.12;
+
+      // Outer indicator ring
+      ctx.beginPath();
+      ctx.arc(clue.x, clue.y, clue.radius * (clue.tagged ? 1 : pulse), 0, Math.PI * 2);
+      ctx.fillStyle = clue.tagged ? "rgba(34, 197, 94, 0.18)" : "rgba(245, 158, 11, 0.22)";
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = clue.tagged ? "#22c55e" : "#f59e0b";
+      ctx.stroke();
+
+      // Core icon by pollution type
+      ctx.save();
+      ctx.translate(clue.x, clue.y);
+      if (clue.type === "barrel") {
+        ctx.fillStyle = clue.tagged ? "#15803d" : "#b91c1c";
+        ctx.fillRect(-10, -13, 20, 26);
+        ctx.fillStyle = "#fbbf24";
+        ctx.fillRect(-10, -3, 20, 6);
+      } else if (clue.type === "pipe") {
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(-14, -8, 28, 16);
+        ctx.fillStyle = clue.tagged ? "#22c55e" : "#a855f7";
+        ctx.beginPath();
+        ctx.arc(12, 6, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (clue.type === "smokestack" || clue.type === "exhaust") {
+        ctx.fillStyle = "#475569";
+        ctx.fillRect(-11, -12, 22, 24);
+        ctx.fillStyle = clue.tagged ? "#86efac" : "#94a3b8";
+        ctx.beginPath();
+        ctx.arc(0, -16 - Math.sin(state.elapsed * 5) * 3, 7, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (clue.type === "chemical") {
+        ctx.fillStyle = clue.tagged ? "#22c55e" : "#eab308";
+        ctx.beginPath();
+        ctx.moveTo(0, -13);
+        ctx.lineTo(13, 11);
+        ctx.lineTo(-13, 11);
+        ctx.closePath();
+        ctx.fill();
+      } else {
+        // Trash / nets
+        ctx.fillStyle = clue.tagged ? "#16a34a" : "#78716c";
+        ctx.beginPath();
+        ctx.arc(-5, 2, 8, 0, Math.PI * 2);
+        ctx.arc(6, -2, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Checkmark or Scan Prompt
+      if (clue.tagged) {
+        ctx.fillStyle = "#4ade80";
+        ctx.font = "bold 14px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("✓", clue.x, clue.y - clue.radius - 6);
+      } else if (state.mode === "PLAYING") {
+        const dist = Math.hypot(clue.x - state.player.x, clue.y - state.player.y);
+        if (dist <= SCAN_RANGE + clue.radius * 0.45) {
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 12px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("SPACE / E: Scan", clue.x, clue.y - clue.radius - 10);
+        }
+      }
+    }
+  }
+
+  function drawHazards() {
+    for (const h of state.hazards) {
+      const wobble = Math.sin(state.elapsed * 5 + h.x) * 3;
+      const grad = ctx.createRadialGradient(h.x, h.y, 4, h.x, h.y, h.radius + wobble);
+      if (h.kind === "sludge") {
+        grad.addColorStop(0, "rgba(163, 230, 53, 0.85)");
+        grad.addColorStop(1, "rgba(77, 124, 15, 0.15)");
+      } else {
+        grad.addColorStop(0, "rgba(192, 132, 252, 0.8)");
+        grad.addColorStop(1, "rgba(107, 33, 168, 0.12)");
+      }
+
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, h.radius + wobble, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = h.kind === "sludge" ? "rgba(163, 230, 53, 0.5)" : "rgba(216, 180, 254, 0.5)";
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+
+  function drawPlayer() {
+    const p = state.player;
+    // Blink during invulnerability frames
+    if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 14) % 2 === 0) return;
+
+    const bob = Math.sin(p.walkCycle) * 2;
+    ctx.save();
+    ctx.translate(p.x, p.y + bob);
+
+    // Shadow
+    ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 14 - bob, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Trench coat body
+    ctx.fillStyle = "#d97706";
+    ctx.beginPath();
+    ctx.arc(0, 2, 13, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Detective hat
+    ctx.fillStyle = "#1e293b";
+    ctx.beginPath();
+    ctx.ellipse(0, -5, 14, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(0, -7, 8, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Magnifying glass in facing direction
+    const gx = p.facingX * 16;
+    const gy = p.facingY * 16;
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(p.facingX * 7, p.facingY * 7);
+    ctx.lineTo(gx, gy);
+    ctx.stroke();
+
+    ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(gx + p.facingX * 4, gy + p.facingY * 4, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawScanPulse() {
+    if (!state.scanPulse.active) return;
+    const alpha = 1 - state.scanPulse.radius / state.scanPulse.maxRadius;
+    ctx.strokeStyle = `rgba(56, 189, 248, ${alpha})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(state.scanPulse.x, state.scanPulse.y, state.scanPulse.radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  function drawParticlesAndText() {
+    for (const p of state.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    for (const ft of state.floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life);
+      ctx.fillStyle = ft.color;
+      ctx.font = "bold 14px Segoe UI, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function render() {
+    const level = getCurrentLevel();
+    drawBackground(level);
+    drawObstacles();
+    drawHazards();
+    drawClues();
+    drawScanPulse();
+    drawPlayer();
+    drawParticlesAndText();
+  }
+
+  // Main Loop
+  let lastTime = performance.now();
+  function gameLoop(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    update(dt);
+    render();
+    requestAnimationFrame(gameLoop);
+  }
+
+  // Event Listeners
+  window.addEventListener("keydown", (e) => {
+    state.keys.add(e.code);
+
+    if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) {
+      if (state.mode === "PLAYING") e.preventDefault();
+    }
+
+    if ((e.code === "Space" || e.code === "KeyE") && !e.repeat) {
+      triggerScan();
+    }
+    if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
+      if (state.mode === "PLAYING" || state.mode === "PAUSED") {
+        togglePause();
+      }
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    state.keys.delete(e.code);
+  });
+
+  canvas.addEventListener("click", () => {
+    triggerScan();
+  });
+
+  btnMute.addEventListener("click", () => {
+    SoundFX.muted = !SoundFX.muted;
+    btnMute.textContent = SoundFX.muted ? "🔇 Muted" : "🔊 Sound";
+  });
+
+  btnPause.addEventListener("click", togglePause);
+
+  document.getElementById("btnStartGame").addEventListener("click", () => {
+    state.totalScore = 0;
+    loadLevelBriefing(0);
+  });
+
+  document.getElementById("btnBeginCase").addEventListener("click", startPlaying);
+  document.getElementById("btnResume").addEventListener("click", togglePause);
+
+  document.getElementById("btnRestartLevel").addEventListener("click", () => {
+    loadLevelBriefing(state.levelIndex);
+  });
+
+  function returnToMenu() {
+    state.mode = "MENU";
+    showOverlay(overlayMenu);
+    updateHUD();
+  }
+
+  document.getElementById("btnQuitMenu").addEventListener("click", returnToMenu);
+  document.getElementById("btnResultMenu").addEventListener("click", returnToMenu);
+
+  btnNextAction.addEventListener("click", () => {
+    if (state.mode === "LEVEL_COMPLETE") {
+      loadLevelBriefing(state.levelIndex + 1);
+    } else if (state.mode === "VICTORY") {
+      state.totalScore = 0;
+      loadLevelBriefing(0);
+    } else {
+      loadLevelBriefing(state.levelIndex);
+    }
+  });
+
+  // Boot
+  setupLevelEntities(getCurrentLevel());
+  updateHUD();
+  requestAnimationFrame(gameLoop);
+})();

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pollution Detective — Phase 1</title>
+  <link rel="icon" type="image/svg+xml" href="assets/images/badge.svg" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-bar">
+      <div class="brand">
+        <img src="assets/images/badge.svg" alt="Pollution Detective Badge" class="brand-icon" />
+        <div>
+          <h1>Pollution Detective</h1>
+          <span class="subtitle">Environmental Crime Scene Investigation</span>
+        </div>
+      </div>
+
+      <div class="hud-pills" id="hudPills" aria-live="polite">
+        <div class="pill">
+          <span class="pill-label">Case</span>
+          <span class="pill-value" id="hudLevel">—</span>
+        </div>
+        <div class="pill">
+          <span class="pill-label">Clues</span>
+          <span class="pill-value" id="hudClues">0 / 0</span>
+        </div>
+        <div class="pill">
+          <span class="pill-label">Score</span>
+          <span class="pill-value" id="hudScore">0</span>
+        </div>
+        <div class="pill">
+          <span class="pill-label">Time</span>
+          <span class="pill-value" id="hudTime">00s</span>
+        </div>
+        <div class="pill health-pill">
+          <span class="pill-label">Mask</span>
+          <div class="health-bar-track" aria-label="Air Mask Integrity">
+            <div class="health-bar-fill" id="hudHealthBar"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btnMute" class="btn btn-ghost" type="button" title="Toggle Sound">🔊 Sound</button>
+        <button id="btnPause" class="btn btn-ghost" type="button" disabled>⏸ Pause</button>
+      </div>
+    </header>
+
+    <main class="stage-wrapper">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="960" height="600"></canvas>
+
+        <!-- Start Menu Overlay -->
+        <section class="overlay active" id="overlayMenu">
+          <div class="card">
+            <img src="assets/images/badge.svg" alt="Badge" class="card-badge" />
+            <h2>Pollution Detective</h2>
+            <p class="lead">
+              Investigate contaminated sites, scan &amp; tag illegal pollution sources, and protect your air mask from toxic hazards.
+            </p>
+            <div class="controls-grid">
+              <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrows</kbd> Move</div>
+              <div><kbd>Space</kbd> or <kbd>E</kbd> Scan &amp; Tag Clue</div>
+              <div><kbd>P</kbd> or <kbd>Esc</kbd> Pause Investigation</div>
+            </div>
+            <div class="card-actions">
+              <button id="btnStartGame" class="btn btn-primary" type="button">Start Investigation</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Case Briefing Overlay -->
+        <section class="overlay" id="overlayBriefing">
+          <div class="card">
+            <span class="eyebrow" id="briefingLocation">Location</span>
+            <h2 id="briefingTitle">Case Title</h2>
+            <p class="lead" id="briefingText">Case briefing details...</p>
+            <div class="briefing-stats">
+              <div><span>Clues to Tag:</span> <strong id="briefingClues">0</strong></div>
+              <div><span>Time Limit:</span> <strong id="briefingTime">60s</strong></div>
+            </div>
+            <div class="card-actions">
+              <button id="btnBeginCase" class="btn btn-primary" type="button">Enter Scene</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section class="overlay" id="overlayPause">
+          <div class="card">
+            <h2>Investigation Paused</h2>
+            <p class="lead">Take a breather and review your controls.</p>
+            <div class="card-actions">
+              <button id="btnResume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btnRestartLevel" class="btn btn-secondary" type="button">Restart Case</button>
+              <button id="btnQuitMenu" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Complete / Game Over / Victory Overlay -->
+        <section class="overlay" id="overlayResult">
+          <div class="card">
+            <span class="eyebrow" id="resultEyebrow">Case Closed</span>
+            <h2 id="resultTitle">Great Detective Work!</h2>
+            <p class="lead" id="resultMessage">Summary message.</p>
+            <div class="briefing-stats">
+              <div><span>Case Score:</span> <strong id="resultScore">0</strong></div>
+              <div><span>Total Score:</span> <strong id="resultTotalScore">0</strong></div>
+            </div>
+            <div class="card-actions">
+              <button id="btnNextAction" class="btn btn-primary" type="button">Next Case</button>
+              <button id="btnResultMenu" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Evidence / Clue Log Bar -->
+      <aside class="evidence-bar" aria-live="polite">
+        <div class="evidence-label">🔎 Latest Evidence:</div>
+        <div class="evidence-text" id="evidenceLog">Move near a pulsing pollution source and press Space or E to scan.</div>
+      </aside>
+    </main>
+  </div>
+
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
