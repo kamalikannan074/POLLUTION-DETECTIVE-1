@@ -5,6 +5,70 @@
 
 window.GAME_LEVELS = [
   {
+    id: 0,
+    isTutorial: true,
+    title: "Tutorial: Find the Polluter",
+    location: "Green River — Training Zone",
+    briefing:
+      "A single factory is polluting the river. Follow the on-screen guide: press SPACE to scan, press E to collect the river sample, follow the trail, and identify the factory!",
+    timeLimit: 120,
+    theme: {
+      ground: "#1d3b2a",
+      groundDetail: "#244734",
+      zoneType: "valley",
+      zoneRect: { x: 0, y: 245, w: 960, h: 110 },
+      zoneColor: "#0e4d64",
+      roadH: { x: 0, y: 155, w: 960, h: 52 },
+      contaminatedWater: [
+        { x: 255, y: 295, rx: 130, ry: 36, label: "Polluted River Water" }
+      ],
+      pollutionTrails: [
+        {
+          sourceClueId: "t-pipe",
+          color: "rgba(163, 230, 53, 0.7)",
+          points: [
+            [180, 135],
+            [180, 242],
+            [245, 292]
+          ]
+        }
+      ],
+      ambient: "leaves"
+    },
+    playerStart: { x: 350, y: 225 },
+    obstacles: [
+      { x: 55, y: 30, w: 185, h: 105, kind: "factory", label: "Old Mill Factory" },
+      { x: 420, y: 40, w: 130, h: 78, kind: "damagedTrees", label: "Damaged Trees" },
+      { x: 760, y: 38, w: 140, h: 85, kind: "trees", label: "Pine Grove" },
+      { x: 70, y: 415, w: 125, h: 95, kind: "trees", label: "Riverbank Grove" },
+      { x: 740, y: 415, w: 130, h: 95, kind: "trees", label: "Oak Hollow" }
+    ],
+    clues: [
+      {
+        id: "t-pipe",
+        type: "pipe",
+        name: "Polluted Runoff Pipe",
+        x: 180,
+        y: 242,
+        radius: 26,
+        points: 100,
+        fact: "Water sample confirms toxic dye! Follow the green pollution trail north to the factory."
+      },
+      {
+        id: "t-factory",
+        type: "chemical",
+        name: "Old Mill Factory (Source)",
+        x: 180,
+        y: 142,
+        radius: 24,
+        points: 150,
+        fact: "Confirmed! Old Mill Factory is the source polluting Green River."
+      }
+    ],
+    hazards: []
+  },
+
+  {
     id: 1,
     title: "Case 1: Green River Valley",
     location: "Green River Valley — Crisis Zone",

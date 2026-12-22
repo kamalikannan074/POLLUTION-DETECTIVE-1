@@ -170,11 +170,12 @@
       const card = document.createElement("button");
       card.type = "button";
       card.className = "level-card";
-      const shortTitle = level.title.replace(/^Case \d+:\s*/i, "");
+    const shortTitle = level.title.replace(/^(Case \d+|Tutorial):\s*/i, "");
+    const badgeLabel = level.isTutorial ? "Tutorial" : `Case ${level.id}`;
       card.innerHTML = `
         <div class="level-card-top">
           <span class="level-icon">${getZoneIconSvg(level.theme.zoneType)}</span>
-          <span class="level-num">Case ${level.id}</span>
+          <span class="level-num">${badgeLabel}</span>
         </div>
         <h3>${shortTitle}</h3>
         <div class="level-loc">${level.location}</div>
@@ -195,7 +196,8 @@
     const level = getCurrentLevel();
     const taggedCount = state.clues.filter((c) => c.tagged).length;
 
-    hudLevel.textContent = state.mode === "MENU" ? "—" : `${level.id}/${window.GAME_LEVELS.length}`;
+    hudLevel.textContent =
+      state.mode === "MENU" ? "—" : level.isTutorial ? "TUT" : `${level.id}/${window.GAME_LEVELS.length - 1}`;
     hudClues.textContent = `${taggedCount} / ${state.clues.length}`;
     if (evidenceCounter) {
       evidenceCounter.textContent = `${taggedCount} / ${state.clues.length}`;
@@ -256,8 +258,11 @@
     state.floatingTexts = [];
     state.scanPulse.active = false;
     state.scanPulse.fieldTimer = 0;
+    state.tutorialHasScanned = false;
 
-    evidenceLog.textContent = "Press Space to scan for clues, then press E near a pollution object to collect a sample.";
+    evidenceLog.textContent = level.isTutorial
+      ? "Tutorial Step 1: Press Space to scan for pollution clues."
+      : "Press Space to scan for clues, then press E near a pollution object to collect a sample.";
   }
 
   function startPlaying() {
@@ -378,6 +383,7 @@
   function triggerScan() {
     if (state.mode !== "PLAYING") return;
 
+    state.tutorialHasScanned = true;
     SoundFX.scan();
     state.scanPulse.active = true;
     state.scanPulse.x = state.player.x;
@@ -1349,6 +1355,46 @@
     ctx.globalAlpha = 1;
   }
 
+  function drawTutorialBanner(level) {
+    if (!level.isTutorial || state.mode !== "PLAYING") return;
+
+    const pipeClue = state.clues.find((c) => c.id === "t-pipe");
+    const factoryClue = state.clues.find((c) => c.id === "t-factory");
+    let stepText = "Step 1/4: Press SPACE to scan for pollution clues.";
+
+    if (pipeClue && !pipeClue.tagged) {
+      if (state.tutorialHasScanned) {
+        stepText = "Step 2/4: Move to the Runoff Pipe and press E to collect evidence.";
+      }
+    } else if (factoryClue && !factoryClue.tagged) {
+      const dist = Math.hypot(factoryClue.x - state.player.x, factoryClue.y - state.player.y);
+      stepText =
+        dist <= SCAN_RANGE + factoryClue.radius * 0.45
+          ? "Step 4/4: Press E to identify Old Mill Factory as the polluter!"
+          : "Step 3/4: Follow the green pollution trail north to Old Mill Factory.";
+    }
+
+    ctx.save();
+    ctx.font = "600 13px Segoe UI, sans-serif";
+    const textW = ctx.measureText(stepText).width;
+    const boxW = textW + 32;
+    const boxX = (CANVAS_WIDTH - boxW) / 2;
+    const boxY = 14;
+
+    ctx.fillStyle = "rgba(9, 24, 21, 0.9)";
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(boxX, boxY, boxW, 34, 17);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#a7f3d0";
+    ctx.textAlign = "center";
+    ctx.fillText(stepText, CANVAS_WIDTH / 2, boxY + 22);
+    ctx.restore();
+  }
+
   function render() {
     const level = getCurrentLevel();
     drawBackground(level);
@@ -1358,6 +1404,7 @@
     drawScanPulse();
     drawPlayer();
     drawParticlesAndText();
+    drawTutorialBanner(level);
   }
 
   // Main Loop
