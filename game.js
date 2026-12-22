@@ -118,6 +118,8 @@
       vy: 0,
       facingX: 1,
       facingY: 0,
+      direction: "right", // "up" | "down" | "left" | "right"
+      isMoving: false,
       health: 100,
       maxHealth: 100,
       invulnTimer: 0,
@@ -232,10 +234,15 @@
     state.timeLeft = level.timeLimit;
     state.player.x = level.playerStart.x;
     state.player.y = level.playerStart.y;
+    state.player.vx = 0;
+    state.player.vy = 0;
     state.player.health = 100;
     state.player.invulnTimer = 0;
     state.player.facingX = 1;
     state.player.facingY = 0;
+    state.player.direction = "right";
+    state.player.isMoving = false;
+    state.player.walkCycle = 0;
 
     state.obstacles = level.obstacles.map((o) => ({ ...o }));
     state.clues = level.clues.map((c) => ({ ...c, tagged: false }));
@@ -397,35 +404,81 @@
       return;
     }
 
-    // Player movement
-    let moveX = 0;
-    let moveY = 0;
-    if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) moveX -= 1;
-    if (state.keys.has("ArrowRight") || state.keys.has("KeyD")) moveX += 1;
-    if (state.keys.has("ArrowUp") || state.keys.has("KeyW")) moveY -= 1;
-    if (state.keys.has("ArrowDown") || state.keys.has("KeyS")) moveY += 1;
+    // Smooth WASD & Arrow Key Movement
+    let inputX = 0;
+    let inputY = 0;
+    if (state.keys.has("ArrowLeft") || state.keys.has("KeyA")) inputX -= 1;
+    if (state.keys.has("ArrowRight") || state.keys.has("KeyD")) inputX += 1;
+    if (state.keys.has("ArrowUp") || state.keys.has("KeyW")) inputY -= 1;
+    if (state.keys.has("ArrowDown") || state.keys.has("KeyS")) inputY += 1;
 
-    if (moveX !== 0 || moveY !== 0) {
-      const len = Math.hypot(moveX, moveY);
-      moveX /= len;
-      moveY /= len;
-      state.player.facingX = moveX;
-      state.player.facingY = moveY;
-      state.player.walkCycle += dt * 10;
+    if (inputX !== 0 || inputY !== 0) {
+      const len = Math.hypot(inputX, inputY);
+      inputX /= len;
+      inputY /= len;
     }
 
-    state.player.x += moveX * PLAYER_SPEED * dt;
-    state.player.y += moveY * PLAYER_SPEED * dt;
+    const targetVx = inputX * PLAYER_SPEED;
+    const targetVy = inputY * PLAYER_SPEED;
+    // Smooth acceleration & deceleration (frame-rate independent)
+    const accelRate = inputX !== 0 || inputY !== 0 ? 14 : 16;
+    const blend = 1 - Math.exp(-accelRate * dt);
+    state.player.vx += (targetVx - state.player.vx) * blend;
+    state.player.vy += (targetVy - state.player.vy) * blend;
 
-    // Keep player inside canvas bounds
-    state.player.x = Math.max(PLAYER_RADIUS + 6, Math.min(CANVAS_WIDTH - PLAYER_RADIUS - 6, state.player.x));
-    state.player.y = Math.max(PLAYER_RADIUS + 6, Math.min(CANVAS_HEIGHT - PLAYER_RADIUS - 6, state.player.y));
+    const currentSpeed = Math.hypot(state.player.vx, state.player.vy);
+    state.player.isMoving = currentSpeed > 12;
+
+    if (inputX !== 0 || inputY !== 0) {
+      // Smoothly rotate facing vector toward input direction
+      const turnBlend = 1 - Math.exp(-16 * dt);
+      state.player.facingX += (inputX - state.player.facingX) * turnBlend;
+      state.player.facingY += (inputY - state.player.facingY) * turnBlend;
+      const fLen = Math.hypot(state.player.facingX, state.player.facingY) || 1;
+      state.player.facingX /= fLen;
+      state.player.facingY /= fLen;
+
+      if (Math.abs(inputX) >= Math.abs(inputY)) {
+        state.player.direction = inputX > 0 ? "right" : "left";
+      } else {
+        state.player.direction = inputY > 0 ? "down" : "up";
+      }
+    }
+
+    if (state.player.isMoving) {
+      state.player.walkCycle += (currentSpeed / PLAYER_SPEED) * dt * 13;
+    } else {
+      state.player.walkCycle = 0;
+    }
+
+    state.player.x += state.player.vx * dt;
+    state.player.y += state.player.vy * dt;
 
     // Resolve obstacle collisions
     for (const obs of state.obstacles) {
       const resolved = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, obs);
       state.player.x = resolved.x;
       state.player.y = resolved.y;
+    }
+
+    // Prevent movement outside the game boundaries
+    const minX = PLAYER_RADIUS + 8;
+    const maxX = CANVAS_WIDTH - PLAYER_RADIUS - 8;
+    const minY = PLAYER_RADIUS + 8;
+    const maxY = CANVAS_HEIGHT - PLAYER_RADIUS - 8;
+    if (state.player.x <= minX) {
+      state.player.x = minX;
+      if (state.player.vx < 0) state.player.vx = 0;
+    } else if (state.player.x >= maxX) {
+      state.player.x = maxX;
+      if (state.player.vx > 0) state.player.vx = 0;
+    }
+    if (state.player.y <= minY) {
+      state.player.y = minY;
+      if (state.player.vy < 0) state.player.vy = 0;
+    } else if (state.player.y >= maxY) {
+      state.player.y = maxY;
+      if (state.player.vy > 0) state.player.vy = 0;
     }
 
     // Invulnerability timer
@@ -842,14 +895,27 @@
     // Blink during invulnerability frames
     if (p.invulnTimer > 0 && Math.floor(p.invulnTimer * 14) % 2 === 0) return;
 
-    const bob = Math.sin(p.walkCycle) * 2;
+    const stride = p.isMoving ? Math.sin(p.walkCycle) : 0;
+    const bob = p.isMoving ? Math.abs(Math.sin(p.walkCycle)) * -2.5 : 0;
+    const tilt = p.isMoving ? stride * 0.06 : 0;
+
     ctx.save();
     ctx.translate(p.x, p.y + bob);
+    ctx.rotate(tilt);
 
     // Shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
     ctx.beginPath();
-    ctx.ellipse(0, 14 - bob, 13, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 15 - bob, 13, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Animated walking boots
+    const leftFootY = 11 + stride * 3.5;
+    const rightFootY = 11 - stride * 3.5;
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.ellipse(-5, leftFootY, 4, 3, 0, 0, Math.PI * 2);
+    ctx.ellipse(5, rightFootY, 4, 3, 0, 0, Math.PI * 2);
     ctx.fill();
 
     // Trench coat body
@@ -857,20 +923,54 @@
     ctx.beginPath();
     ctx.arc(0, 2, 13, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = "#92400e";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
 
-    // Detective hat
+    // Coat collar / directional face & air mask
+    if (p.direction !== "up") {
+      const lookX = p.direction === "left" ? -4 : p.direction === "right" ? 4 : 0;
+      const lookY = p.direction === "down" ? 2 : 0;
+      // Face & respirator mask
+      ctx.fillStyle = "#fde68a";
+      ctx.beginPath();
+      ctx.arc(lookX, -1 + lookY, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(lookX, 2 + lookY, 4, 0, Math.PI);
+      ctx.fill();
+      // Eyes
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(lookX - 2, -2 + lookY, 1.2, 0, Math.PI * 2);
+      ctx.arc(lookX + 2, -2 + lookY, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Detective fedora hat (shifts slightly with facing direction)
+    const hatOffsetX = p.facingX * 1.5;
+    const hatOffsetY = p.facingY * 1.5;
     ctx.fillStyle = "#1e293b";
     ctx.beginPath();
-    ctx.ellipse(0, -5, 14, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(hatOffsetX, -6 + hatOffsetY, 14, 6, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#334155";
     ctx.beginPath();
-    ctx.arc(0, -7, 8, 0, Math.PI * 2);
+    ctx.arc(hatOffsetX, -8 + hatOffsetY, 8, 0, Math.PI * 2);
     ctx.fill();
+    // Hat band
+    ctx.strokeStyle = "#f59e0b";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(hatOffsetX - 7, -6 + hatOffsetY);
+    ctx.lineTo(hatOffsetX + 7, -6 + hatOffsetY);
+    ctx.stroke();
 
-    // Magnifying glass in facing direction
-    const gx = p.facingX * 16;
-    const gy = p.facingY * 16;
+    // Magnifying glass in facing direction with gentle stride swing
+    const glassReach = 16 + Math.abs(stride) * 2;
+    const gx = p.facingX * glassReach;
+    const gy = p.facingY * glassReach;
     ctx.strokeStyle = "#f59e0b";
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -961,6 +1061,12 @@
 
   window.addEventListener("keyup", (e) => {
     state.keys.delete(e.code);
+  });
+
+  window.addEventListener("blur", () => {
+    state.keys.clear();
+    state.player.vx = 0;
+    state.player.vy = 0;
   });
 
   canvas.addEventListener("click", () => {
