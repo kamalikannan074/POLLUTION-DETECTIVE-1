@@ -372,7 +372,7 @@
     }
   }
 
-  // Circle vs Rectangle collision resolution
+  // Sprite-based Collision Helpers (Circle vs Rect & Circle vs Circle)
   function resolveCircleRect(circleX, circleY, radius, rect) {
     const closestX = Math.max(rect.x, Math.min(circleX, rect.x + rect.w));
     const closestY = Math.max(rect.y, Math.min(circleY, rect.y + rect.h));
@@ -381,14 +381,135 @@
     const distSq = dx * dx + dy * dy;
 
     if (distSq < radius * radius) {
-      const dist = Math.sqrt(distSq) || 0.001;
-      const overlap = radius - dist;
+      let nx = 0;
+      let ny = 0;
+      let overlap = 0;
+
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        nx = dx / dist;
+        ny = dy / dist;
+        overlap = radius - dist;
+      } else {
+        // Center is inside rect; push out along shortest axis
+        const leftPen = circleX - rect.x;
+        const rightPen = rect.x + rect.w - circleX;
+        const topPen = circleY - rect.y;
+        const bottomPen = rect.y + rect.h - circleY;
+        const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+        if (minPen === leftPen) { nx = -1; overlap = leftPen + radius; }
+        else if (minPen === rightPen) { nx = 1; overlap = rightPen + radius; }
+        else if (minPen === topPen) { ny = -1; overlap = topPen + radius; }
+        else { ny = 1; overlap = bottomPen + radius; }
+      }
+
       return {
-        x: circleX + (dx / dist) * overlap,
-        y: circleY + (dy / dist) * overlap
+        hit: true,
+        x: circleX + nx * overlap,
+        y: circleY + ny * overlap,
+        nx,
+        ny
       };
     }
-    return { x: circleX, y: circleY };
+    return { hit: false, x: circleX, y: circleY, nx: 0, ny: 0 };
+  }
+
+  function resolveCircleCircle(circleX, circleY, radius, targetX, targetY, targetRadius) {
+    const dx = circleX - targetX;
+    const dy = circleY - targetY;
+    const minDist = radius + targetRadius;
+    const distSq = dx * dx + dy * dy;
+
+    if (distSq < minDist * minDist) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const overlap = minDist - dist;
+      return {
+        hit: true,
+        x: circleX + nx * overlap,
+        y: circleY + ny * overlap,
+        nx,
+        ny
+      };
+    }
+    return { hit: false, x: circleX, y: circleY, nx: 0, ny: 0 };
+  }
+
+  function getObstacleHitbox(obs) {
+    if (obs.kind === "factory") {
+      return { x: obs.x + 2, y: obs.y + 14, w: obs.w - 4, h: obs.h - 14 };
+    }
+    if (obs.kind === "trees") {
+      return { x: obs.x + 6, y: obs.y + 6, w: obs.w - 12, h: obs.h - 12 };
+    }
+    return { x: obs.x, y: obs.y, w: obs.w, h: obs.h };
+  }
+
+  function getEnvironmentColliders(level) {
+    const colliders = [];
+    const { theme } = level;
+    if (theme.zoneType === "valley") {
+      const zr = theme.zoneRect;
+      // Solid river water segments between the west footbridge (235..291) and east road bridge (671..739)
+      colliders.push(
+        { x: 0, y: zr.y + 6, w: 235, h: zr.h - 12 },
+        { x: 291, y: zr.y + 6, w: 380, h: zr.h - 12 },
+        { x: 739, y: zr.y + 6, w: CANVAS_WIDTH - 739, h: zr.h - 12 }
+      );
+    }
+    return colliders;
+  }
+
+  function getClueHitbox(clue) {
+    // Physical pollution props (barrels, pipes, vents, waste mounds) have a solid core sprite
+    return { x: clue.x, y: clue.y, r: clue.solidRadius || 13 };
+  }
+
+  function cancelInwardVelocity(nx, ny) {
+    const vn = state.player.vx * nx + state.player.vy * ny;
+    if (vn < 0) {
+      state.player.vx -= vn * nx;
+      state.player.vy -= vn * ny;
+    }
+  }
+
+  function resolvePlayerCollisions(level) {
+    const envColliders = getEnvironmentColliders(level);
+
+    // Two passes prevent corner-wedging between adjacent solid objects
+    for (let pass = 0; pass < 2; pass++) {
+      // 1. Solid obstacles (factory, buildings, tree groves, crates, sheds)
+      for (const obs of state.obstacles) {
+        const res = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, getObstacleHitbox(obs));
+        if (res.hit) {
+          state.player.x = res.x;
+          state.player.y = res.y;
+          cancelInwardVelocity(res.nx, res.ny);
+        }
+      }
+
+      // 2. Solid environment zones (e.g. river water outside bridges)
+      for (const rect of envColliders) {
+        const res = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, rect);
+        if (res.hit) {
+          state.player.x = res.x;
+          state.player.y = res.y;
+          cancelInwardVelocity(res.nx, res.ny);
+        }
+      }
+
+      // 3. Solid pollution source sprites (oil drums, pipes, vents, waste mounds)
+      for (const clue of state.clues) {
+        const hb = getClueHitbox(clue);
+        const res = resolveCircleCircle(state.player.x, state.player.y, PLAYER_RADIUS, hb.x, hb.y, hb.r);
+        if (res.hit) {
+          state.player.x = res.x;
+          state.player.y = res.y;
+          cancelInwardVelocity(res.nx, res.ny);
+        }
+      }
+    }
   }
 
   function update(dt) {
@@ -454,12 +575,8 @@
     state.player.x += state.player.vx * dt;
     state.player.y += state.player.vy * dt;
 
-    // Resolve obstacle collisions
-    for (const obs of state.obstacles) {
-      const resolved = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, obs);
-      state.player.x = resolved.x;
-      state.player.y = resolved.y;
-    }
+    // Resolve sprite-based collisions with obstacles, environment objects, and solid props
+    resolvePlayerCollisions(getCurrentLevel());
 
     // Prevent movement outside the game boundaries
     const minX = PLAYER_RADIUS + 8;
