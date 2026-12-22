@@ -25,9 +25,13 @@
   const btnPause = document.getElementById("btnPause");
 
   const overlayMenu = document.getElementById("overlayMenu");
+  const overlayLevelSelect = document.getElementById("overlayLevelSelect");
+  const overlayHowToPlay = document.getElementById("overlayHowToPlay");
+  const overlayEvidenceGuide = document.getElementById("overlayEvidenceGuide");
   const overlayBriefing = document.getElementById("overlayBriefing");
   const overlayPause = document.getElementById("overlayPause");
   const overlayResult = document.getElementById("overlayResult");
+  const levelGrid = document.getElementById("levelGrid");
 
   const briefingLocation = document.getElementById("briefingLocation");
   const briefingTitle = document.getElementById("briefingTitle");
@@ -131,8 +135,53 @@
   }
 
   function showOverlay(targetOverlay) {
-    [overlayMenu, overlayBriefing, overlayPause, overlayResult].forEach((el) => {
+    [
+      overlayMenu,
+      overlayLevelSelect,
+      overlayHowToPlay,
+      overlayEvidenceGuide,
+      overlayBriefing,
+      overlayPause,
+      overlayResult
+    ].forEach((el) => {
       el.classList.toggle("active", el === targetOverlay);
+    });
+  }
+
+  function getZoneIconSvg(zoneType) {
+    if (zoneType === "river") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>';
+    }
+    if (zoneType === "road") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M5 20V8l5 4V8l5 4V4h4v16"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="3"/><line x1="12" y1="22" x2="12" y2="8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></svg>';
+  }
+
+  function renderLevelSelect() {
+    levelGrid.innerHTML = "";
+    window.GAME_LEVELS.forEach((level, idx) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "level-card";
+      const shortTitle = level.title.replace(/^Case \d+:\s*/i, "");
+      card.innerHTML = `
+        <div class="level-card-top">
+          <span class="level-icon">${getZoneIconSvg(level.theme.zoneType)}</span>
+          <span class="level-num">Case ${level.id}</span>
+        </div>
+        <h3>${shortTitle}</h3>
+        <div class="level-loc">${level.location}</div>
+        <div class="level-meta">
+          <span>${level.clues.length} Clues</span>
+          <span>${level.timeLimit}s</span>
+        </div>
+      `;
+      card.addEventListener("click", () => {
+        state.totalScore = 0;
+        loadLevelBriefing(idx);
+      });
+      levelGrid.appendChild(card);
     });
   }
 
@@ -779,6 +828,23 @@
   document.getElementById("btnStartGame").addEventListener("click", () => {
     state.totalScore = 0;
     loadLevelBriefing(0);
+  });
+
+  document.getElementById("btnSelectLevel").addEventListener("click", () => {
+    renderLevelSelect();
+    showOverlay(overlayLevelSelect);
+  });
+
+  document.getElementById("btnHowToPlay").addEventListener("click", () => {
+    showOverlay(overlayHowToPlay);
+  });
+
+  document.getElementById("btnEvidenceGuide").addEventListener("click", () => {
+    showOverlay(overlayEvidenceGuide);
+  });
+
+  document.querySelectorAll(".btn-back-menu").forEach((btn) => {
+    btn.addEventListener("click", returnToMenu);
   });
 
   document.getElementById("btnBeginCase").addEventListener("click", startPlaying);
