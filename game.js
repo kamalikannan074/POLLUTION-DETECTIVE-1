@@ -119,10 +119,18 @@
 
   // Game State
   const savedUnlock = Number.parseInt(localStorage.getItem("pd_unlocked_index") || "1", 10);
+  let savedCompleted = [];
+  try {
+    savedCompleted = JSON.parse(localStorage.getItem("pd_completed_levels") || "[]");
+    if (!Array.isArray(savedCompleted)) savedCompleted = [];
+  } catch {
+    savedCompleted = [];
+  }
   const state = {
-    mode: "MENU", // MENU | BRIEFING | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
+    mode: "MENU", // MENU | BRIEFING | PLAYING | PAUSED | BOARD | COMPARE | LEVEL_COMPLETE | GAME_OVER | VICTORY
     levelIndex: 0,
     unlockedLevelIndex: Number.isNaN(savedUnlock) ? 1 : Math.max(1, savedUnlock),
+    completedLevels: new Set(savedCompleted),
     totalScore: 0,
     levelScore: 0,
     timeLeft: 0,
@@ -192,10 +200,17 @@
       const card = document.createElement("button");
       card.type = "button";
       const isLocked = idx > state.unlockedLevelIndex;
+      const isCompleted = state.completedLevels.has(level.id);
       card.className = isLocked ? "level-card level-card-locked" : "level-card";
       card.disabled = isLocked;
-      const shortTitle = level.title.replace(/^(Case \d+|Tutorial):\s*/i, "");
-      const badgeLabel = isLocked ? "🔒 Locked" : level.isTutorial ? "Tutorial" : `Case ${level.id}`;
+      const shortTitle = level.title.replace(/^(Case \d+|Tutorial|Final Case):\s*/i, "");
+      const badgeLabel = isLocked
+        ? "🔒 Locked"
+        : isCompleted
+          ? "✅ Completed"
+          : level.isTutorial
+            ? "Tutorial"
+            : `Case ${level.id}`;
       const realClueCount = level.clues.filter((c) => !c.isMisleading).length;
       card.innerHTML = `
         <div class="level-card-top">
@@ -436,6 +451,9 @@
       const healthBonus = state.player.health >= 80 ? 100 : 0;
       state.levelScore += timeBonus + missionReward + healthBonus;
       state.totalScore += state.levelScore;
+
+      state.completedLevels.add(getCurrentLevel().id);
+      localStorage.setItem("pd_completed_levels", JSON.stringify([...state.completedLevels]));
 
       const unlockedNext = !isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex;
       if (!isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex) {
