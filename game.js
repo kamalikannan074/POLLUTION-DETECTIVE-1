@@ -169,6 +169,9 @@
     if (zoneType === "road") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 20h20"/><path d="M5 20V8l5 4V8l5 4V4h4v16"/></svg>';
     }
+    if (zoneType === "forest") {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-7 9h4l-3 7h12l-3-7h4z"/><line x1="12" y1="19" x2="12" y2="22"/></svg>';
+    }
     return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="3"/><line x1="12" y1="22" x2="12" y2="8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/></svg>';
   }
 
@@ -267,7 +270,7 @@
 
     state.obstacles = level.obstacles.map((o) => ({ ...o }));
     state.movingObstacles = (level.movingObstacles || []).map((m) => ({ ...m }));
-    state.clues = level.clues.map((c) => ({ ...c, tagged: false, highlightTimer: 0 }));
+    state.clues = level.clues.map((c) => ({ ...c, tagged: false, revealed: !c.hidden, highlightTimer: 0 }));
     state.hazards = level.hazards.map((h) => ({ ...h }));
     state.particles = [];
     state.floatingTexts = [];
@@ -470,11 +473,16 @@
       if (clue.tagged) continue;
       const dist = Math.hypot(clue.x - state.player.x, clue.y - state.player.y);
       if (dist <= SCAN_RANGE + clue.radius * 0.45) {
+        clue.revealed = true;
         clue.highlightTimer = 3.5;
         detectedAny = true;
         inCollectRange = true;
         spawnParticles(clue.x, clue.y, "#38bdf8", 10);
       } else if (dist <= DETECT_RANGE) {
+        if (clue.hidden && !clue.revealed) {
+          clue.revealed = true;
+          addFloatingText(clue.x, clue.y - 24, "Hidden Clue Revealed!", "#38bdf8");
+        }
         clue.highlightTimer = 3.0;
         detectedAny = true;
         spawnParticles(clue.x, clue.y, "#38bdf8", 8);
@@ -970,6 +978,27 @@
       ctx.setLineDash([]);
     }
 
+    // Contaminated Soil patches (for forest crisis zone)
+    if (theme.contaminatedSoil) {
+      for (const cs of theme.contaminatedSoil) {
+        const grad = ctx.createRadialGradient(cs.x, cs.y, 10, cs.x, cs.y, cs.rx);
+        grad.addColorStop(0, "rgba(88, 28, 135, 0.45)");
+        grad.addColorStop(0.6, "rgba(101, 67, 33, 0.35)");
+        grad.addColorStop(1, "rgba(34, 48, 32, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cs.x, cs.y, cs.rx, cs.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (cs.label) {
+          ctx.fillStyle = "rgba(216, 180, 254, 0.58)";
+          ctx.font = "600 10px Segoe UI, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText(cs.label, cs.x, cs.y + cs.ry - 8);
+        }
+      }
+    }
+
     // Pollution Trails (forensic flow lines linking sources to environmental impact)
     if (theme.pollutionTrails) {
       for (const trail of theme.pollutionTrails) {
@@ -1137,6 +1166,17 @@
 
   function drawClues() {
     for (const clue of state.clues) {
+      if (clue.hidden && !clue.revealed && !clue.tagged) {
+        // Subtle leaf-litter shimmer hinting to scan with SPACE
+        ctx.save();
+        ctx.fillStyle = "rgba(148, 163, 184, 0.25)";
+        ctx.beginPath();
+        ctx.arc(clue.x, clue.y, 8 + Math.sin(state.elapsed * 3 + clue.x) * 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        continue;
+      }
+
       const pulse = 1 + Math.sin(state.elapsed * 4.5) * 0.12;
       const isHighlighted = !clue.tagged && clue.highlightTimer > 0;
 

@@ -376,5 +376,84 @@ window.GAME_LEVELS = [
       { x: 640, y: 475, radius: 34, vx: 95, vy: 0, minX: 520, maxX: 760, damage: 22, kind: "sludge" },
       { x: 520, y: 240, radius: 30, vx: 0, vy: 70, minY: 200, maxY: 360, damage: 18, kind: "fumes" }
     ]
+  },
+
+  {
+    id: 4,
+    title: "Case 4: Blighted Forest",
+    location: "Whispering Woods Reserve",
+    briefing:
+      "Trees are dying across Whispering Woods. Use your SPACE scanner to reveal hidden chemical evidence buried in contaminated soil, and dodge toxic puddles!",
+    timeLimit: 95,
+    theme: {
+      ground: "#223020",
+      groundDetail: "#2a3b26",
+      zoneType: "forest",
+      zoneRect: { x: 0, y: 0, w: 0, h: 0 },
+      zoneColor: "transparent",
+      contaminatedSoil: [
+        { x: 240, y: 225, rx: 92, ry: 56, label: "Contaminated Soil" },
+        { x: 685, y: 365, rx: 105, ry: 62, label: "Chemical Seepage" },
+        { x: 470, y: 475, rx: 88, ry: 48, label: "Toxic Soil Patch" }
+      ],
+      ambient: "leaves"
+    },
+    playerStart: { x: 95, y: 300 },
+    obstacles: [
+      { x: 150, y: 65, w: 120, h: 80, kind: "damagedTrees", label: "Dying Pines" },
+      { x: 410, y: 60, w: 135, h: 85, kind: "damagedTrees", label: "Withered Grove" },
+      { x: 710, y: 70, w: 135, h: 85, kind: "trees", label: "Healthy Canopy" },
+      { x: 130, y: 415, w: 125, h: 95, kind: "damagedTrees", label: "Deadwood" },
+      { x: 760, y: 445, w: 120, h: 85, kind: "damagedTrees", label: "Blighted Oaks" }
+    ],
+    clues: [
+      {
+        id: "c4-barrel-1",
+        type: "barrel",
+        name: "Rusted Chemical Barrels",
+        x: 245,
+        y: 220,
+        radius: 25,
+        points: 180,
+        fact: "Corroded chemical barrels leak acidic solvents deep into forest soil and groundwater."
+      },
+      {
+        id: "c4-hidden-1",
+        type: "chemical",
+        name: "Hidden Buried Canister",
+        x: 470,
+        y: 270,
+        radius: 25,
+        points: 220,
+        hidden: true,
+        fact: "Hidden evidence! Illegal dumping crews buried toxic canisters under forest leaf litter."
+      },
+      {
+        id: "c4-barrel-2",
+        type: "barrel",
+        name: "Dumped Pesticide Drums",
+        x: 690,
+        y: 355,
+        radius: 25,
+        points: 190,
+        fact: "Banned pesticides kill soil microbes, leaving surrounding trees unable to absorb nutrients."
+      },
+      {
+        id: "c4-hidden-2",
+        type: "trash",
+        name: "Hidden Sludge Bags",
+        x: 470,
+        y: 475,
+        radius: 26,
+        points: 220,
+        hidden: true,
+        fact: "Hidden evidence! Discarded industrial sludge bags poison forest roots for years."
+      }
+    ],
+    hazards: [
+      { x: 345, y: 315, radius: 32, vx: 0, vy: 0, damage: 16, kind: "sludge" },
+      { x: 585, y: 215, radius: 30, vx: 0, vy: 0, damage: 16, kind: "sludge" },
+      { x: 615, y: 465, radius: 32, vx: 0, vy: 0, damage: 16, kind: "sludge" }
+    ]
   }
 ];
