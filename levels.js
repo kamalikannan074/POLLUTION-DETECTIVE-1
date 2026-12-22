@@ -6,72 +6,75 @@
 window.GAME_LEVELS = [
   {
     id: 1,
-    title: "Case 1: The Murky River",
-    location: "Greenwood Riverside Park",
+    title: "Case 1: Green River Valley",
+    location: "Green River Valley — Crisis Zone",
     briefing:
-      "Fishermen reported strange foam and discolored water along the riverbank. Locate and tag all 4 illegal pollution sources before your air mask filter runs low!",
-    timeLimit: 75,
+      "Chemical foam, factory smog, and illegal dumping have hit Green River Valley. Investigate the marked valley zone, riverbanks, and factory perimeter to tag all 4 pollution sources!",
+    timeLimit: 80,
     theme: {
-      ground: "#1e3a2f",
-      groundDetail: "#244739",
-      zoneType: "river",
-      zoneRect: { x: 0, y: 230, w: 960, h: 120 },
+      ground: "#1d3b2a",
+      groundDetail: "#244734",
+      zoneType: "valley",
+      zoneRect: { x: 0, y: 245, w: 960, h: 110 },
       zoneColor: "#0e4d64",
+      roadH: { x: 0, y: 155, w: 960, h: 52 },
+      roadV: { x: 675, y: 155, w: 60, h: 445 },
+      investigationArea: { x: 270, y: 385, w: 350, h: 170, label: "INVESTIGATION AREA" },
       ambient: "leaves"
     },
-    playerStart: { x: 90, y: 120 },
+    playerStart: { x: 320, y: 180 },
     obstacles: [
-      { x: 220, y: 70, w: 90, h: 65, kind: "shed", label: "Pump Shed" },
-      { x: 560, y: 60, w: 110, h: 75, kind: "trees", label: "Pine Grove" },
-      { x: 380, y: 430, w: 140, h: 55, kind: "crates", label: "Park Bench" },
-      // Bridges over the river are walkable; riverbanks are open for Phase 1 flow
-      { x: 760, y: 420, w: 95, h: 80, kind: "trees", label: "Willow Cluster" }
+      { x: 40, y: 30, w: 175, h: 105, kind: "factory", label: "Valley Factory" },
+      { x: 420, y: 45, w: 130, h: 75, kind: "trees", label: "North Woods" },
+      { x: 775, y: 35, w: 140, h: 90, kind: "trees", label: "Pine Ridge" },
+      { x: 55, y: 415, w: 120, h: 105, kind: "trees", label: "Riverbank Grove" },
+      { x: 785, y: 420, w: 125, h: 105, kind: "trees", label: "Oak Hollow" }
     ],
     clues: [
       {
         id: "c1-pipe",
         type: "pipe",
-        name: "Unmarked Runoff Pipe",
-        x: 340,
-        y: 225,
+        name: "Factory Runoff Pipe",
+        x: 155,
+        y: 242,
         radius: 26,
         points: 150,
-        fact: "Illegal storm-drain pipes often dump untreated industrial dye directly into rivers."
+        fact: "Untreated industrial dye from Valley Factory is discharging directly into Green River."
       },
       {
         id: "c1-barrel",
         type: "barrel",
-        name: "Corroded Oil Drum",
-        x: 780,
+        name: "Roadside Oil Drums",
+        x: 615,
         y: 135,
         radius: 24,
         points: 150,
-        fact: "A single liter of motor oil can contaminate up to 1 million liters of freshwater."
+        fact: "Dumped motor oil drums near the valley road seep toxins into storm drains."
       },
       {
         id: "c1-plastic",
         type: "trash",
         name: "Dumped Plastic Mound",
-        x: 170,
-        y: 470,
+        x: 345,
+        y: 485,
         radius: 28,
         points: 120,
-        fact: "Microplastics broken down from riverside litter enter the aquatic food chain."
+        fact: "Illegal waste inside the Investigation Area breaks down into microplastics."
       },
       {
         id: "c1-foam",
         type: "chemical",
-        name: "Detergent Foam Slick",
-        x: 650,
-        y: 350,
+        name: "Chemical Foam Slick",
+        x: 540,
+        y: 425,
         radius: 26,
         points: 180,
-        fact: "Phosphate-rich runoff triggers algal blooms that deplete oxygen in rivers."
+        fact: "Phosphate-rich chemical foam suffocates aquatic life along the riverbank."
       }
     ],
     hazards: [
-      { x: 460, y: 290, radius: 32, vx: 55, vy: 0, minX: 260, maxX: 700, damage: 18, kind: "sludge" },
-      { x: 280, y: 450, radius: 26, vx: 0, vy: 45, minY: 380, maxY: 540, damage: 15, kind: "fumes" }
+      { x: 430, y: 300, radius: 30, vx: 60, vy: 0, minX: 280, maxX: 630, damage: 18, kind: "sludge" },
+      { x: 445, y: 470, radius: 26, vx: 0, vy: 45, minY: 405, maxY: 530, damage: 15, kind: "fumes" }
     ]
   },
 

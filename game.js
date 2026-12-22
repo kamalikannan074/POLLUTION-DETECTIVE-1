@@ -151,7 +151,7 @@
   }
 
   function getZoneIconSvg(zoneType) {
-    if (zoneType === "river") {
+    if (zoneType === "river" || zoneType === "valley") {
       return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>';
     }
     if (zoneType === "road") {
@@ -512,14 +512,54 @@
       ctx.stroke();
     }
 
-    // Zone (river, road, or harbor water)
+    // Roads (for valley layout)
+    if (theme.roadH) {
+      const rh = theme.roadH;
+      ctx.fillStyle = "#2b303b";
+      ctx.fillRect(rh.x, rh.y, rh.w, rh.h);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(rh.x, rh.y, rh.w, 3);
+      ctx.fillRect(rh.x, rh.y + rh.h - 3, rh.w, 3);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([20, 16]);
+      ctx.beginPath();
+      ctx.moveTo(rh.x, rh.y + rh.h / 2);
+      ctx.lineTo(rh.x + rh.w, rh.y + rh.h / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (theme.roadV) {
+      const rv = theme.roadV;
+      ctx.fillStyle = "#2b303b";
+      ctx.fillRect(rv.x, rv.y, rv.w, rv.h);
+      ctx.fillStyle = "#475569";
+      ctx.fillRect(rv.x, rv.y, 3, rv.h);
+      ctx.fillRect(rv.x + rv.w - 3, rv.y, 3, rv.h);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.55)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([18, 14]);
+      ctx.beginPath();
+      ctx.moveTo(rv.x + rv.w / 2, rv.y + 26);
+      ctx.lineTo(rv.x + rv.w / 2, rv.y + rv.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Zone (river, valley river, road, or harbor water)
     const zr = theme.zoneRect;
+    if (theme.zoneType === "valley") {
+      // Riverbank border
+      ctx.fillStyle = "#4a5d4e";
+      ctx.fillRect(zr.x, zr.y - 6, zr.w, zr.h + 12);
+    }
     ctx.fillStyle = theme.zoneColor;
     ctx.fillRect(zr.x, zr.y, zr.w, zr.h);
 
-    if (theme.zoneType === "river" || theme.zoneType === "harbor") {
+    if (theme.zoneType === "river" || theme.zoneType === "harbor" || theme.zoneType === "valley") {
       // Animated water ripples
-      ctx.strokeStyle = "rgba(56, 189, 248, 0.22)";
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.24)";
       ctx.lineWidth = 2;
       for (let i = 0; i < 8; i++) {
         const rx = ((i * 140 + state.elapsed * 28) % (CANVAS_WIDTH + 80)) - 40;
@@ -530,7 +570,39 @@
         ctx.stroke();
       }
 
-      if (theme.zoneType === "river") {
+      if (theme.zoneType === "valley") {
+        // Subtle polluted foam streak near factory runoff
+        ctx.fillStyle = "rgba(163, 230, 53, 0.16)";
+        ctx.beginPath();
+        ctx.ellipse(210, zr.y + 22, 85, 14, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // West wooden footbridge
+        ctx.fillStyle = "#78350f";
+        ctx.fillRect(235, zr.y - 6, 56, zr.h + 12);
+        ctx.fillStyle = "#92400e";
+        for (let py = zr.y; py < zr.y + zr.h; py += 14) {
+          ctx.fillRect(239, py, 48, 9);
+        }
+
+        // East road bridge over river
+        if (theme.roadV) {
+          const rv = theme.roadV;
+          ctx.fillStyle = "#334155";
+          ctx.fillRect(rv.x - 4, zr.y - 6, rv.w + 8, zr.h + 12);
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(rv.x - 4, zr.y - 6, 5, zr.h + 12);
+          ctx.fillRect(rv.x + rv.w - 1, zr.y - 6, 5, zr.h + 12);
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.6)";
+          ctx.lineWidth = 3;
+          ctx.setLineDash([14, 12]);
+          ctx.beginPath();
+          ctx.moveTo(rv.x + rv.w / 2, zr.y);
+          ctx.lineTo(rv.x + rv.w / 2, zr.y + zr.h);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      } else if (theme.zoneType === "river") {
         // Wooden footbridges
         [240, 700].forEach((bx) => {
           ctx.fillStyle = "#78350f";
@@ -552,6 +624,39 @@
       ctx.stroke();
       ctx.setLineDash([]);
     }
+
+    // Investigation Area (marked detective zone)
+    if (theme.investigationArea) {
+      const ia = theme.investigationArea;
+      ctx.fillStyle = "rgba(245, 158, 11, 0.08)";
+      ctx.fillRect(ia.x, ia.y, ia.w, ia.h);
+
+      // Dashed caution perimeter
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([12, 8]);
+      ctx.strokeRect(ia.x, ia.y, ia.w, ia.h);
+      ctx.setLineDash([]);
+
+      // Corner markers
+      ctx.fillStyle = "#f59e0b";
+      [
+        [ia.x, ia.y],
+        [ia.x + ia.w - 8, ia.y],
+        [ia.x, ia.y + ia.h - 8],
+        [ia.x + ia.w - 8, ia.y + ia.h - 8]
+      ].forEach(([cx, cy]) => {
+        ctx.fillRect(cx, cy, 8, 8);
+      });
+
+      // Zone label pill
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(ia.x + 12, ia.y + 10, 148, 22);
+      ctx.fillStyle = "#fbbf24";
+      ctx.font = "700 10px Segoe UI, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(ia.label, ia.x + 20, ia.y + 25);
+    }
   }
 
   function drawObstacles() {
@@ -560,7 +665,49 @@
       ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
       ctx.fillRect(obs.x + 5, obs.y + 6, obs.w, obs.h);
 
-      if (obs.kind === "building") {
+      if (obs.kind === "factory") {
+        // Industrial factory complex with twin smokestacks & runoff pipe
+        ctx.fillStyle = "#3f3f46";
+        ctx.fillRect(obs.x, obs.y + 18, obs.w, obs.h - 18);
+
+        // Sawtooth roof
+        ctx.fillStyle = "#52525b";
+        for (let sx = 0; sx < 3; sx++) {
+          const rw = obs.w / 3;
+          ctx.beginPath();
+          ctx.moveTo(obs.x + sx * rw, obs.y + 18);
+          ctx.lineTo(obs.x + sx * rw + rw * 0.5, obs.y + 4);
+          ctx.lineTo(obs.x + (sx + 1) * rw, obs.y + 18);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Smokestacks + animated smoke puffs
+        [obs.x + 32, obs.x + 68].forEach((stackX, idx) => {
+          ctx.fillStyle = "#27272a";
+          ctx.fillRect(stackX - 7, obs.y - 12, 14, 26);
+          ctx.fillStyle = "#dc2626";
+          ctx.fillRect(stackX - 8, obs.y - 12, 16, 5);
+
+          for (let p = 0; p < 3; p++) {
+            const age = (state.elapsed * 0.7 + p * 0.33 + idx * 0.2) % 1;
+            ctx.fillStyle = `rgba(148, 163, 184, ${(1 - age) * 0.45})`;
+            ctx.beginPath();
+            ctx.arc(stackX + age * 26, obs.y - 16 - age * 24, 6 + age * 8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+
+        // Glowing factory windows
+        ctx.fillStyle = "#fbbf24";
+        for (let wx = obs.x + 18; wx < obs.x + obs.w - 24; wx += 32) {
+          ctx.fillRect(wx, obs.y + 34, 16, 12);
+        }
+
+        // Pipe running south toward the river
+        ctx.fillStyle = "#64748b";
+        ctx.fillRect(obs.x + 110, obs.y + obs.h, 12, 108);
+      } else if (obs.kind === "building") {
         ctx.fillStyle = "#334155";
         ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
         ctx.strokeStyle = "#475569";
