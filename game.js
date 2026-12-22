@@ -26,6 +26,7 @@
   const evidenceCounter = document.getElementById("evidenceCounter");
   const evidenceLog = document.getElementById("evidenceLog");
 
+  const btnBoard = document.getElementById("btnBoard");
   const btnMute = document.getElementById("btnMute");
   const btnPause = document.getElementById("btnPause");
 
@@ -36,8 +37,13 @@
   const overlayEvidenceGuide = document.getElementById("overlayEvidenceGuide");
   const overlayBriefing = document.getElementById("overlayBriefing");
   const overlayPause = document.getElementById("overlayPause");
+  const overlayBoard = document.getElementById("overlayBoard");
   const overlayCompare = document.getElementById("overlayCompare");
   const overlayResult = document.getElementById("overlayResult");
+  const boardTitle = document.getElementById("boardTitle");
+  const boardClues = document.getElementById("boardClues");
+  const boardSuspects = document.getElementById("boardSuspects");
+  const boardFeedback = document.getElementById("boardFeedback");
   const comparePrompt = document.getElementById("comparePrompt");
   const compareOptions = document.getElementById("compareOptions");
   const compareFeedback = document.getElementById("compareFeedback");
@@ -159,6 +165,7 @@
       overlayEvidenceGuide,
       overlayBriefing,
       overlayPause,
+      overlayBoard,
       overlayCompare,
       overlayResult
     ].forEach((el) => {
@@ -263,6 +270,9 @@
       hudHealthBar.style.background = "linear-gradient(90deg, #ef4444, #f87171)";
     }
 
+    if (btnBoard) {
+      btnBoard.disabled = state.mode !== "PLAYING" && state.mode !== "BOARD";
+    }
     btnPause.disabled = state.mode !== "PLAYING" && state.mode !== "PAUSED";
     btnPause.textContent = state.mode === "PAUSED" ? "▶ Resume" : "⏸ Pause";
   }
@@ -318,6 +328,88 @@
     state.mode = "PLAYING";
     showOverlay(null);
     updateHUD();
+  }
+
+  function toggleBoard() {
+    if (state.mode === "PLAYING") {
+      const level = getCurrentLevel();
+      boardTitle.textContent = `${level.title} — Evidence Board`;
+      boardClues.innerHTML = "";
+      boardSuspects.innerHTML = "";
+      boardFeedback.textContent = "";
+
+      const discovered = state.clues.filter((c) => c.tagged);
+      if (discovered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "board-item board-item-empty";
+        empty.textContent = "No samples collected yet. Scan with Space and press E near clues.";
+        boardClues.appendChild(empty);
+      } else {
+        discovered.forEach((c) => {
+          const item = document.createElement("div");
+          item.className = "board-item";
+          const tag = c.isMisleading ? "[FALSE ALARM]" : `[${getClueCategory(c).toUpperCase()}]`;
+          item.innerHTML = `<span class="board-item-tag">${tag}</span><strong>${c.name}</strong><br>${c.fact}`;
+          boardClues.appendChild(item);
+        });
+      }
+
+      const realClues = state.clues.filter((c) => !c.isMisleading);
+      const allCollected = realClues.every((c) => c.tagged);
+
+      if (level.sourceIdentification) {
+        level.sourceIdentification.options.forEach((opt) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "compare-btn";
+          btn.textContent = opt.label;
+          btn.disabled = !allCollected;
+          btn.addEventListener("click", () => {
+            if (opt.id === level.sourceIdentification.correctId) {
+              SoundFX.win();
+              boardFeedback.style.color = "#4ade80";
+              boardFeedback.textContent = opt.reason;
+              state.levelScore += 200;
+              setTimeout(() => {
+                if (state.mode === "BOARD") endLevel(true);
+              }, 850);
+            } else {
+              SoundFX.hit();
+              boardFeedback.style.color = "#fbbf24";
+              boardFeedback.textContent = opt.reason;
+            }
+          });
+          boardSuspects.appendChild(btn);
+        });
+        if (!allCollected) {
+          boardFeedback.style.color = "#fde68a";
+          boardFeedback.textContent = "Collect all real Water, Soil, and Air clues before identifying the polluter.";
+        }
+      } else {
+        state.obstacles
+          .filter((o) => o.kind === "factory" || o.kind === "building")
+          .forEach((o) => {
+            const item = document.createElement("div");
+            item.className = "board-item";
+            item.innerHTML = `<span class="board-item-tag">[SITE]</span><strong>${o.label || o.kind}</strong>`;
+            boardSuspects.appendChild(item);
+          });
+        if (!boardSuspects.children.length) {
+          const item = document.createElement("div");
+          item.className = "board-item board-item-empty";
+          item.textContent = "Collect all clues in this zone to pinpoint the source.";
+          boardSuspects.appendChild(item);
+        }
+      }
+
+      state.mode = "BOARD";
+      showOverlay(overlayBoard);
+      updateHUD();
+    } else if (state.mode === "BOARD") {
+      state.mode = "PLAYING";
+      showOverlay(null);
+      updateHUD();
+    }
   }
 
   function togglePause() {
@@ -1713,8 +1805,15 @@
     if (e.code === "KeyE" && !e.repeat) {
       investigateNearestClue();
     }
+    if (e.code === "KeyB" && !e.repeat) {
+      if (state.mode === "PLAYING" || state.mode === "BOARD") {
+        toggleBoard();
+      }
+    }
     if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
-      if (state.mode === "PLAYING" || state.mode === "PAUSED") {
+      if (state.mode === "BOARD") {
+        toggleBoard();
+      } else if (state.mode === "PLAYING" || state.mode === "PAUSED") {
         togglePause();
       }
     }
@@ -1739,6 +1838,8 @@
     btnMute.textContent = SoundFX.muted ? "🔇 Muted" : "🔊 Sound";
   });
 
+  if (btnBoard) btnBoard.addEventListener("click", toggleBoard);
+  document.getElementById("btnCloseBoard").addEventListener("click", toggleBoard);
   btnPause.addEventListener("click", togglePause);
 
   document.getElementById("btnStartGame").addEventListener("click", () => {

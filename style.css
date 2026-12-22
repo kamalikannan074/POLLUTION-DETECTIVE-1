@@ -839,3 +839,69 @@ kbd {
 .ev-cat-soil { border-color: rgba(74, 222, 128, 0.45); color: #86efac; }
 .ev-cat-air { border-color: rgba(250, 204, 21, 0.45); color: #fde047; }
 .ev-cat-done { background: rgba(34, 197, 94, 0.2); border-color: #22c55e; color: #bbf7d0; }
+
+/* Phase 16: Interactive Investigation Board */
+.board-card {
+  max-width: 720px;
+}
+
+.board-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 14px;
+  text-align: left;
+}
+
+.board-col {
+  background: rgba(15, 39, 34, 0.85);
+  border: 1px solid rgba(52, 211, 153, 0.25);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-col h3 {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent-gold);
+}
+
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.board-item {
+  background: rgba(9, 24, 21, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: #e2e8f0;
+  line-height: 1.35;
+}
+
+.board-item-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  margin-right: 4px;
+}
+
+.board-item-empty {
+  color: #94a3b8;
+  font-style: italic;
+}
+
+@media (max-width: 720px) {
+  .board-grid {
+    grid-template-columns: 1fr;
+  }
+}

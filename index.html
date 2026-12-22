@@ -44,6 +44,7 @@
       </div>
 
       <div class="top-actions">
+        <button id="btnBoard" class="btn btn-ghost" type="button" disabled title="Open Investigation Board (B)">📋 Board</button>
         <button id="btnMute" class="btn btn-ghost" type="button" title="Toggle Sound">🔊 Sound</button>
         <button id="btnPause" class="btn btn-ghost" type="button" disabled>⏸ Pause</button>
       </div>
@@ -347,6 +348,30 @@
               <button id="btnResume" class="btn btn-primary" type="button">Resume</button>
               <button id="btnRestartLevel" class="btn btn-secondary" type="button">Restart Case</button>
               <button id="btnQuitMenu" class="btn btn-ghost" type="button">Main Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Investigation Board Overlay -->
+        <section class="overlay overlay-nature" id="overlayBoard">
+          <div class="card card-wide board-card">
+            <div class="subview-header">
+              <span class="nature-pill">Investigation Board</span>
+              <h2 id="boardTitle">Case Evidence Board</h2>
+            </div>
+            <div class="board-grid">
+              <div class="board-col">
+                <h3>Collected Samples &amp; Clues</h3>
+                <div class="board-list" id="boardClues"></div>
+              </div>
+              <div class="board-col">
+                <h3>Suspected Sources</h3>
+                <div class="board-list" id="boardSuspects"></div>
+              </div>
+            </div>
+            <div class="compare-feedback" id="boardFeedback"></div>
+            <div class="card-actions">
+              <button id="btnCloseBoard" class="btn btn-primary" type="button">Close Board</button>
             </div>
           </div>
         </section>
