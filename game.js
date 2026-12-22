@@ -25,6 +25,7 @@
   const btnPause = document.getElementById("btnPause");
 
   const overlayMenu = document.getElementById("overlayMenu");
+  const overlayStory = document.getElementById("overlayStory");
   const overlayLevelSelect = document.getElementById("overlayLevelSelect");
   const overlayHowToPlay = document.getElementById("overlayHowToPlay");
   const overlayEvidenceGuide = document.getElementById("overlayEvidenceGuide");
@@ -137,6 +138,7 @@
   function showOverlay(targetOverlay) {
     [
       overlayMenu,
+      overlayStory,
       overlayLevelSelect,
       overlayHowToPlay,
       overlayEvidenceGuide,
@@ -826,6 +828,11 @@
   btnPause.addEventListener("click", togglePause);
 
   document.getElementById("btnStartGame").addEventListener("click", () => {
+    state.mode = "STORY";
+    showOverlay(overlayStory);
+  });
+
+  document.getElementById("btnStoryContinue").addEventListener("click", () => {
     state.totalScore = 0;
     loadLevelBriefing(0);
   });
