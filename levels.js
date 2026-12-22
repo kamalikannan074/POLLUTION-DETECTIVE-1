@@ -20,12 +20,49 @@ window.GAME_LEVELS = [
       roadH: { x: 0, y: 155, w: 960, h: 52 },
       roadV: { x: 675, y: 155, w: 60, h: 445 },
       investigationArea: { x: 270, y: 385, w: 350, h: 170, label: "INVESTIGATION AREA" },
+      contaminatedWater: [
+        { x: 185, y: 292, rx: 115, ry: 34, label: "Toxic Runoff Plume" },
+        { x: 520, y: 315, rx: 95, ry: 28, label: "Chemical Foam Zone" }
+      ],
+      pollutionTrails: [
+        {
+          sourceClueId: "c1-pipe",
+          color: "rgba(163, 230, 53, 0.55)",
+          points: [
+            [155, 135],
+            [155, 242],
+            [195, 288],
+            [270, 302]
+          ]
+        },
+        {
+          sourceClueId: "c1-barrel",
+          color: "rgba(234, 179, 8, 0.55)",
+          points: [
+            [635, 135],
+            [635, 185],
+            [595, 215],
+            [555, 255]
+          ]
+        },
+        {
+          sourceClueId: "c1-foam",
+          color: "rgba(192, 132, 252, 0.5)",
+          points: [
+            [560, 125],
+            [560, 235],
+            [540, 355],
+            [540, 425]
+          ]
+        }
+      ],
       ambient: "leaves"
     },
     playerStart: { x: 320, y: 180 },
     obstacles: [
       { x: 40, y: 30, w: 175, h: 105, kind: "factory", label: "Valley Factory" },
-      { x: 420, y: 45, w: 130, h: 75, kind: "trees", label: "North Woods" },
+      { x: 290, y: 42, w: 125, h: 78, kind: "damagedTrees", label: "Damaged Trees" },
+      { x: 495, y: 35, w: 120, h: 90, kind: "factory", label: "Dye Annex" },
       { x: 775, y: 35, w: 140, h: 90, kind: "trees", label: "Pine Ridge" },
       { x: 55, y: 415, w: 120, h: 105, kind: "trees", label: "Riverbank Grove" },
       { x: 785, y: 420, w: 125, h: 105, kind: "trees", label: "Oak Hollow" }
@@ -39,17 +76,17 @@ window.GAME_LEVELS = [
         y: 242,
         radius: 26,
         points: 150,
-        fact: "Untreated industrial dye from Valley Factory is discharging directly into Green River."
+        fact: "Untreated industrial dye from Valley Factory is discharging directly into Green River, creating the toxic runoff plume."
       },
       {
         id: "c1-barrel",
         type: "barrel",
-        name: "Roadside Oil Drums",
-        x: 615,
+        name: "Chemical Barrels",
+        x: 635,
         y: 135,
         radius: 24,
         points: 150,
-        fact: "Dumped motor oil drums near the valley road seep toxins into storm drains."
+        fact: "Leaking chemical barrels beside Dye Annex seep heavy metals across the road into storm drains."
       },
       {
         id: "c1-plastic",
@@ -59,7 +96,7 @@ window.GAME_LEVELS = [
         y: 485,
         radius: 28,
         points: 120,
-        fact: "Illegal waste inside the Investigation Area breaks down into microplastics."
+        fact: "Illegal waste inside the Investigation Area breaks down into microplastics that choke wildlife."
       },
       {
         id: "c1-foam",
@@ -69,7 +106,7 @@ window.GAME_LEVELS = [
         y: 425,
         radius: 26,
         points: 180,
-        fact: "Phosphate-rich chemical foam suffocates aquatic life along the riverbank."
+        fact: "Phosphate-rich chemical runoff from Dye Annex suffocates fish and turns riverbanks toxic."
       }
     ],
     hazards: [

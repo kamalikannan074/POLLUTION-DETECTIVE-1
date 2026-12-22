@@ -440,7 +440,7 @@
     if (obs.kind === "factory") {
       return { x: obs.x + 2, y: obs.y + 14, w: obs.w - 4, h: obs.h - 14 };
     }
-    if (obs.kind === "trees") {
+    if (obs.kind === "trees" || obs.kind === "damagedTrees") {
       return { x: obs.x + 6, y: obs.y + 6, w: obs.w - 12, h: obs.h - 12 };
     }
     return { x: obs.x, y: obs.y, w: obs.w, h: obs.h };
@@ -741,11 +741,37 @@
       }
 
       if (theme.zoneType === "valley") {
-        // Subtle polluted foam streak near factory runoff
-        ctx.fillStyle = "rgba(163, 230, 53, 0.16)";
-        ctx.beginPath();
-        ctx.ellipse(210, zr.y + 22, 85, 14, 0, 0, Math.PI * 2);
-        ctx.fill();
+        // Contaminated water plumes (toxic runoff & chemical foam)
+        if (theme.contaminatedWater) {
+          for (const cw of theme.contaminatedWater) {
+            const pulse = 1 + Math.sin(state.elapsed * 2.5 + cw.x) * 0.05;
+            const grad = ctx.createRadialGradient(cw.x, cw.y, 8, cw.x, cw.y, cw.rx * pulse);
+            grad.addColorStop(0, "rgba(163, 230, 53, 0.48)");
+            grad.addColorStop(0.55, "rgba(132, 204, 22, 0.25)");
+            grad.addColorStop(1, "rgba(14, 77, 100, 0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.ellipse(cw.x, cw.y, cw.rx * pulse, cw.ry * pulse, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Rising toxic bubbles
+            ctx.fillStyle = "rgba(217, 249, 157, 0.55)";
+            for (let b = 0; b < 4; b++) {
+              const bx = cw.x - cw.rx * 0.45 + b * (cw.rx * 0.3);
+              const by = cw.y + Math.sin(state.elapsed * 3 + b * 1.7) * 8;
+              ctx.beginPath();
+              ctx.arc(bx, by, 2.5 + (b % 2), 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            if (cw.label) {
+              ctx.fillStyle = "rgba(236, 252, 203, 0.72)";
+              ctx.font = "600 10px Segoe UI, sans-serif";
+              ctx.textAlign = "center";
+              ctx.fillText(cw.label, cw.x, cw.y + 4);
+            }
+          }
+        }
 
         // West wooden footbridge
         ctx.fillStyle = "#78350f";
@@ -793,6 +819,31 @@
       ctx.lineTo(CANVAS_WIDTH, zr.y + zr.h / 2);
       ctx.stroke();
       ctx.setLineDash([]);
+    }
+
+    // Pollution Trails (forensic flow lines linking sources to environmental impact)
+    if (theme.pollutionTrails) {
+      for (const trail of theme.pollutionTrails) {
+        const linkedClue = state.clues.find((c) => c.id === trail.sourceClueId);
+        const isContained = linkedClue && linkedClue.tagged;
+
+        ctx.save();
+        ctx.strokeStyle = isContained ? "rgba(74, 222, 128, 0.25)" : trail.color;
+        ctx.lineWidth = isContained ? 3 : 5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.setLineDash([10, 10]);
+        ctx.lineDashOffset = isContained ? 0 : -state.elapsed * 22;
+
+        ctx.beginPath();
+        trail.points.forEach(([px, py], idx) => {
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
     }
 
     // Investigation Area (marked detective zone)
@@ -874,15 +925,37 @@
           ctx.fillRect(wx, obs.y + 34, 16, 12);
         }
 
-        // Pipe running south toward the river
-        ctx.fillStyle = "#64748b";
-        ctx.fillRect(obs.x + 110, obs.y + obs.h, 12, 108);
+        // Pipe running south toward the river (on riverside factory)
+        if (obs.x < 200) {
+          ctx.fillStyle = "#64748b";
+          ctx.fillRect(obs.x + 110, obs.y + obs.h, 12, 108);
+        }
       } else if (obs.kind === "building") {
         ctx.fillStyle = "#334155";
         ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
         ctx.strokeStyle = "#475569";
         ctx.lineWidth = 3;
         ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+      } else if (obs.kind === "damagedTrees") {
+        // Withered, smog-damaged tree grove
+        ctx.fillStyle = "#3f3a24";
+        ctx.beginPath();
+        ctx.roundRect(obs.x, obs.y, obs.w, obs.h, 16);
+        ctx.fill();
+        ctx.fillStyle = "#574c2c";
+        ctx.beginPath();
+        ctx.arc(obs.x + obs.w * 0.34, obs.y + obs.h * 0.45, 21, 0, Math.PI * 2);
+        ctx.arc(obs.x + obs.w * 0.68, obs.y + obs.h * 0.55, 19, 0, Math.PI * 2);
+        ctx.fill();
+        // Exposed dead branches
+        ctx.strokeStyle = "#78716c";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(obs.x + obs.w * 0.34, obs.y + obs.h * 0.5);
+        ctx.lineTo(obs.x + obs.w * 0.22, obs.y + obs.h * 0.28);
+        ctx.moveTo(obs.x + obs.w * 0.68, obs.y + obs.h * 0.55);
+        ctx.lineTo(obs.x + obs.w * 0.8, obs.y + obs.h * 0.32);
+        ctx.stroke();
       } else if (obs.kind === "trees") {
         ctx.fillStyle = "#14532d";
         ctx.beginPath();

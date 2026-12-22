@@ -657,6 +657,7 @@ kbd {
 .ev-chemical { background: #eab308; }
 .ev-smoke { background: #64748b; }
 .ev-hazard { background: #84cc16; box-shadow: 0 0 10px rgba(132, 204, 22, 0.7); }
+.ev-trees { background: #78716c; border-color: #a16207; }
 
 @media (max-width: 720px) {
   .menu-shell {
