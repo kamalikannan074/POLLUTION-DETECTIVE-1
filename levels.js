@@ -455,5 +455,223 @@ window.GAME_LEVELS = [
       { x: 585, y: 215, radius: 30, vx: 0, vy: 0, damage: 16, kind: "sludge" },
       { x: 615, y: 465, radius: 32, vx: 0, vy: 0, damage: 16, kind: "sludge" }
     ]
+  },
+
+  {
+    id: 5,
+    title: "Case 5: Industrial City",
+    location: "Metro Smog District",
+    briefing:
+      "Heavy smog blankets the city! Watch the changing wind direction, press SPACE for an air-quality scan to trace the plume upwind, and tag all responsible emission sources.",
+    timeLimit: 100,
+    theme: {
+      ground: "#1f2430",
+      groundDetail: "#272e3d",
+      zoneType: "road",
+      zoneRect: { x: 0, y: 255, w: 960, h: 92 },
+      zoneColor: "#141821",
+      ambient: "smog",
+      hasWind: true
+    },
+    playerStart: { x: 90, y: 300 },
+    obstacles: [
+      { x: 90, y: 45, w: 165, h: 105, kind: "factory", label: "Steelworks" },
+      { x: 400, y: 50, w: 155, h: 100, kind: "factory", label: "Power Plant" },
+      { x: 705, y: 48, w: 160, h: 102, kind: "building", label: "City Tower" },
+      { x: 160, y: 415, w: 145, h: 95, kind: "building", label: "Transit Hub" },
+      { x: 590, y: 415, w: 165, h: 100, kind: "factory", label: "Chemical Refinery" }
+    ],
+    movingObstacles: [
+      { x: 260, y: 266, w: 62, h: 28, vx: 120, minX: 40, maxX: 900, kind: "truck", label: "Cargo Truck" },
+      { x: 640, y: 308, w: 62, h: 28, vx: -110, minX: 40, maxX: 900, kind: "truck", label: "Diesel Bus" }
+    ],
+    clues: [
+      {
+        id: "c5-steel",
+        type: "smokestack",
+        name: "Steelworks Furnace Vent",
+        x: 175,
+        y: 162,
+        radius: 26,
+        points: 200,
+        fact: "Unfiltered furnace stacks release sulfur dioxide and fine soot across the city."
+      },
+      {
+        id: "c5-traffic",
+        type: "exhaust",
+        name: "Gridlocked Exhaust Plume",
+        x: 470,
+        y: 300,
+        radius: 28,
+        points: 180,
+        fact: "Stop-and-go heavy traffic traps nitrogen oxides (NOx) at street level."
+      },
+      {
+        id: "c5-power",
+        type: "smokestack",
+        name: "Coal Boiler Stack",
+        x: 475,
+        y: 165,
+        radius: 26,
+        points: 220,
+        fact: "High-sulfur coal boilers are a leading contributor to dense urban smog."
+      },
+      {
+        id: "c5-refinery",
+        type: "chemical",
+        name: "Refinery Flare Leak",
+        x: 675,
+        y: 402,
+        radius: 26,
+        points: 220,
+        fact: "Leaking refinery valves release volatile hydrocarbons that react with sunlight to form smog."
+      },
+      {
+        id: "c5-decoy",
+        type: "smokestack",
+        name: "City Tower HVAC Vent",
+        x: 785,
+        y: 165,
+        radius: 24,
+        points: 0,
+        isMisleading: true,
+        fact: "False alarm! This rooftop vent only exhausts filtered indoor air."
+      }
+    ],
+    hazards: [
+      { x: 320, y: 195, radius: 34, vx: 65, vy: 0, minX: 160, maxX: 620, damage: 18, kind: "fumes" },
+      { x: 520, y: 465, radius: 32, vx: -55, vy: 0, minX: 330, maxX: 560, damage: 18, kind: "fumes" }
+    ]
+  },
+
+  {
+    id: 6,
+    title: "Final Case: Green Valley Crisis",
+    location: "City, River & Forest Nexus",
+    briefing:
+      "The final investigation! River, Forest, and City pollution are all connected. Investigate all 3 zones, trace the wind, scan hidden forest waste, and shut down every active source!",
+    timeLimit: 120,
+    theme: {
+      ground: "#1e3226",
+      groundDetail: "#253e2f",
+      zoneType: "valley",
+      zoneRect: { x: 0, y: 245, w: 960, h: 110 },
+      zoneColor: "#0e4d64",
+      roadH: { x: 0, y: 155, w: 960, h: 52 },
+      roadV: { x: 675, y: 155, w: 60, h: 445 },
+      investigationArea: { x: 295, y: 390, w: 330, h: 165, label: "FOREST ZONE" },
+      contaminatedWater: [
+        { x: 190, y: 295, rx: 105, ry: 34, label: "River Plume" },
+        { x: 515, y: 305, rx: 95, ry: 30, label: "Chemical Foam" }
+      ],
+      contaminatedSoil: [
+        { x: 460, y: 475, rx: 110, ry: 52, label: "Contaminated Forest Soil" }
+      ],
+      pollutionTrails: [
+        {
+          sourceClueId: "c6-pipe",
+          color: "rgba(163, 230, 53, 0.6)",
+          points: [[155, 135], [155, 242], [190, 295]]
+        },
+        {
+          sourceClueId: "c6-forest-barrel",
+          color: "rgba(234, 179, 8, 0.6)",
+          points: [[455, 475], [515, 355], [515, 305]]
+        }
+      ],
+      hasWind: true,
+      ambient: "smog"
+    },
+    playerStart: { x: 320, y: 180 },
+    obstacles: [
+      { x: 40, y: 30, w: 175, h: 105, kind: "factory", label: "City Refinery" },
+      { x: 460, y: 35, w: 145, h: 95, kind: "building", label: "Industrial Hub" },
+      { x: 775, y: 38, w: 135, h: 85, kind: "factory", label: "Power Annex" },
+      { x: 55, y: 415, w: 120, h: 105, kind: "damagedTrees", label: "Dying Pines" },
+      { x: 785, y: 420, w: 125, h: 105, kind: "trees", label: "Healthy Woods" }
+    ],
+    movingObstacles: [
+      { x: 310, y: 168, w: 60, h: 28, vx: 110, minX: 190, maxX: 600, kind: "truck", label: "Haul Truck" },
+      { x: 350, y: 266, w: 66, h: 24, vx: -80, minX: 300, maxX: 595, kind: "barge", label: "Cargo Barge" }
+    ],
+    clues: [
+      // City Zone
+      {
+        id: "c6-city-stack",
+        type: "smokestack",
+        name: "City Refinery Stack",
+        x: 155,
+        y: 142,
+        radius: 25,
+        points: 200,
+        fact: "City Zone: Unfiltered refinery emissions feed thick smog across the entire valley."
+      },
+      {
+        id: "c6-city-power",
+        type: "exhaust",
+        name: "Power Annex Exhaust",
+        x: 840,
+        y: 138,
+        radius: 25,
+        points: 200,
+        fact: "City Zone: Auxiliary generators dump heavy particulate matter into the wind."
+      },
+      // River Zone
+      {
+        id: "c6-pipe",
+        type: "pipe",
+        name: "Main River Runoff Pipe",
+        x: 155,
+        y: 242,
+        radius: 26,
+        points: 200,
+        fact: "River Zone: Untreated industrial dye flows directly from the city into Green River."
+      },
+      {
+        id: "c6-river-foam",
+        type: "chemical",
+        name: "River Chemical Foam",
+        x: 520,
+        y: 360,
+        radius: 25,
+        points: 200,
+        fact: "River Zone: Chemical foam spreads downstream toward the forest wetlands."
+      },
+      // Forest Zone
+      {
+        id: "c6-forest-barrel",
+        type: "barrel",
+        name: "Forest Chemical Barrels",
+        x: 360,
+        y: 485,
+        radius: 25,
+        points: 220,
+        fact: "Forest Zone: Illegally dumped barrels poison the soil and kill nearby pines."
+      },
+      {
+        id: "c6-forest-hidden",
+        type: "chemical",
+        name: "Hidden Toxic Vault",
+        x: 545,
+        y: 495,
+        radius: 25,
+        points: 250,
+        hidden: true,
+        fact: "Forest Zone: Secret buried waste vault links all three crisis zones to one syndicate!"
+      }
+    ],
+    hazards: [
+      { x: 430, y: 300, radius: 30, vx: 65, vy: 0, minX: 295, maxX: 625, damage: 18, kind: "sludge" },
+      { x: 445, y: 465, radius: 28, vx: 0, vy: 45, minY: 405, maxY: 530, damage: 16, kind: "fumes" }
+    ],
+    sourceIdentification: {
+      prompt: "All 3 zones (City, River, and Forest) are documented. What connects the entire Green Valley crisis?",
+      options: [
+        { id: "weather", label: "Natural Weather Changes", reason: "Weather shifts smog, but it cannot dump barrels or lay runoff pipes." },
+        { id: "syndicate", label: "Linked City–River–Forest Dumping", reason: "Case Closed! Refinery smog, river runoff, and hidden forest waste are all tied to the same industrial network." },
+        { id: "trees", label: "Healthy Woods Wildlife", reason: "Wildlife is harmed by pollution, never the cause of chemical barrels." }
+      ],
+      correctId: "syndicate"
+    }
   }
 ];

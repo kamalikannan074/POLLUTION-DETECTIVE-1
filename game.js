@@ -139,7 +139,8 @@
     movingObstacles: [],
     particles: [],
     floatingTexts: [],
-    scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: DETECT_RANGE, fieldTimer: 0 }
+    scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: DETECT_RANGE, fieldTimer: 0 },
+    wind: { angle: 0, label: "E", timer: 8 }
   };
 
   function getCurrentLevel() {
@@ -493,6 +494,18 @@
       addFloatingText(state.player.x, state.player.y - 26, "Press E to collect!", "#4ade80");
     } else if (detectedAny) {
       addFloatingText(state.player.x, state.player.y - 26, "Clue Detected! Move closer", "#38bdf8");
+    } else if (getCurrentLevel().theme.hasWind) {
+      const nearestReal = state.clues
+        .filter((c) => !c.tagged && !c.isMisleading)
+        .sort(
+          (a, b) =>
+            Math.hypot(a.x - state.player.x, a.y - state.player.y) -
+            Math.hypot(b.x - state.player.x, b.y - state.player.y)
+        )[0];
+      const aqi = nearestReal
+        ? Math.max(55, Math.min(280, Math.round(280 - Math.hypot(nearestReal.x - state.player.x, nearestReal.y - state.player.y) * 0.4)))
+        : 40;
+      addFloatingText(state.player.x, state.player.y - 26, `AQI ${aqi} (Wind ${state.wind.label})`, "#facc15");
     } else {
       addFloatingText(state.player.x, state.player.y - 26, "Scanning...", "#38bdf8");
     }
@@ -712,6 +725,28 @@
 
     state.player.x += state.player.vx * dt;
     state.player.y += state.player.vy * dt;
+
+    // Update changing wind direction (for Industrial City)
+    const activeLevel = getCurrentLevel();
+    if (activeLevel.theme.hasWind) {
+      state.wind.timer -= dt;
+      if (state.wind.timer <= 0) {
+        const dirs = [
+          { angle: 0, label: "E" },
+          { angle: Math.PI / 4, label: "SE" },
+          { angle: Math.PI / 2, label: "S" },
+          { angle: (3 * Math.PI) / 4, label: "SW" },
+          { angle: Math.PI, label: "W" },
+          { angle: (-3 * Math.PI) / 4, label: "NW" },
+          { angle: -Math.PI / 2, label: "N" },
+          { angle: -Math.PI / 4, label: "NE" }
+        ];
+        const next = dirs[Math.floor(Math.random() * dirs.length)];
+        state.wind.angle = next.angle;
+        state.wind.label = next.label;
+        state.wind.timer = 7.5;
+      }
+    }
 
     // Update moving obstacles
     for (const m of state.movingObstacles) {
@@ -1558,6 +1593,56 @@
     ctx.restore();
   }
 
+  function drawWindIndicator(level) {
+    if (!level.theme.hasWind || state.mode !== "PLAYING") return;
+
+    const cx = CANVAS_WIDTH - 58;
+    const cy = 48;
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Wind arrow
+    ctx.save();
+    ctx.translate(cx, cy - 2);
+    ctx.rotate(state.wind.angle);
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-14, 0);
+    ctx.lineTo(14, 0);
+    ctx.lineTo(7, -6);
+    ctx.moveTo(14, 0);
+    ctx.lineTo(7, 6);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "700 10px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`WIND ${state.wind.label}`, cx, cy + 20);
+    ctx.restore();
+
+    // Subtle drifting smog wisps along wind direction
+    const wx = Math.cos(state.wind.angle);
+    const wy = Math.sin(state.wind.angle);
+    ctx.save();
+    ctx.fillStyle = "rgba(148, 163, 184, 0.12)";
+    for (let i = 0; i < 6; i++) {
+      const baseX = (i * 173 + state.elapsed * 42 * wx + CANVAS_WIDTH * 10) % CANVAS_WIDTH;
+      const baseY = (i * 127 + state.elapsed * 42 * wy + CANVAS_HEIGHT * 10) % CANVAS_HEIGHT;
+      ctx.beginPath();
+      ctx.ellipse(baseX, baseY, 44, 14, state.wind.angle, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   function render() {
     const level = getCurrentLevel();
     drawBackground(level);
@@ -1568,6 +1653,7 @@
     drawScanPulse();
     drawPlayer();
     drawParticlesAndText();
+    drawWindIndicator(level);
     drawTutorialBanner(level);
   }
 
