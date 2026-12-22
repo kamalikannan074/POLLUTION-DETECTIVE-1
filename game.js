@@ -367,16 +367,21 @@
           btn.addEventListener("click", () => {
             if (opt.id === level.sourceIdentification.correctId) {
               SoundFX.win();
+              const bonus = 250;
+              state.levelScore += bonus;
               boardFeedback.style.color = "#4ade80";
-              boardFeedback.textContent = opt.reason;
-              state.levelScore += 200;
+              boardFeedback.textContent = `+${bonus} pts — ${opt.reason}`;
+              updateHUD();
               setTimeout(() => {
                 if (state.mode === "BOARD") endLevel(true);
               }, 850);
             } else {
               SoundFX.hit();
-              boardFeedback.style.color = "#fbbf24";
-              boardFeedback.textContent = opt.reason;
+              const penalty = 75;
+              state.levelScore = Math.max(0, state.levelScore - penalty);
+              boardFeedback.style.color = "#f87171";
+              boardFeedback.textContent = `-${penalty} pts — ${opt.reason}`;
+              updateHUD();
             }
           });
           boardSuspects.appendChild(btn);
@@ -425,11 +430,13 @@
 
   function endLevel(success, reason) {
     if (success) {
+      const isLastLevel = state.levelIndex >= window.GAME_LEVELS.length - 1;
       const timeBonus = Math.ceil(state.timeLeft) * 5;
-      state.levelScore += timeBonus;
+      const missionReward = isLastLevel ? 500 : 300;
+      const healthBonus = state.player.health >= 80 ? 100 : 0;
+      state.levelScore += timeBonus + missionReward + healthBonus;
       state.totalScore += state.levelScore;
 
-      const isLastLevel = state.levelIndex >= window.GAME_LEVELS.length - 1;
       const unlockedNext = !isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex;
       if (!isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex) {
         state.unlockedLevelIndex = state.levelIndex + 1;
@@ -444,9 +451,10 @@
       const nextLevel = !isLastLevel ? window.GAME_LEVELS[state.levelIndex + 1] : null;
       const unlockNote =
         unlockedNext && nextLevel ? ` Unlocked: ${nextLevel.title}!` : "";
+      const effNote = healthBonus > 0 ? ` +${healthBonus} mask bonus,` : "";
       resultMessage.textContent = isLastLevel
-        ? `You uncovered every environmental violation across all sites (+${timeBonus} time bonus).`
-        : `All real pollution sources tagged with ${Math.ceil(state.timeLeft)}s remaining (+${timeBonus} time bonus).${unlockNote}`;
+        ? `Mission complete! (+${timeBonus} time,${effNote} +${missionReward} final reward).`
+        : `Mission complete! (+${timeBonus} time,${effNote} +${missionReward} reward).${unlockNote}`;
       btnNextAction.textContent = isLastLevel ? "Play Again" : "Next Case";
     } else {
       state.mode = "GAME_OVER";
@@ -523,9 +531,11 @@
       btn.addEventListener("click", () => {
         if (opt.id === level.sourceIdentification.correctId) {
           SoundFX.win();
+          const bonus = 250;
+          state.levelScore += bonus;
           compareFeedback.style.color = "#4ade80";
-          compareFeedback.textContent = opt.reason;
-          state.levelScore += 200;
+          compareFeedback.textContent = `+${bonus} pts — ${opt.reason}`;
+          updateHUD();
           setTimeout(() => {
             if (state.mode === "COMPARE") {
               endLevel(true);
@@ -533,8 +543,11 @@
           }, 900);
         } else {
           SoundFX.hit();
-          compareFeedback.style.color = "#fbbf24";
-          compareFeedback.textContent = opt.reason;
+          const penalty = 75;
+          state.levelScore = Math.max(0, state.levelScore - penalty);
+          compareFeedback.style.color = "#f87171";
+          compareFeedback.textContent = `-${penalty} pts — ${opt.reason}`;
+          updateHUD();
         }
       });
       compareOptions.appendChild(btn);
