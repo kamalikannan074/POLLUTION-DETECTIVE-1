@@ -105,9 +105,11 @@
   };
 
   // Game State
+  const savedUnlock = Number.parseInt(localStorage.getItem("pd_unlocked_index") || "1", 10);
   const state = {
     mode: "MENU", // MENU | BRIEFING | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
     levelIndex: 0,
+    unlockedLevelIndex: Number.isNaN(savedUnlock) ? 1 : Math.max(1, savedUnlock),
     totalScore: 0,
     levelScore: 0,
     timeLeft: 0,
@@ -169,38 +171,44 @@
     window.GAME_LEVELS.forEach((level, idx) => {
       const card = document.createElement("button");
       card.type = "button";
-      card.className = "level-card";
-    const shortTitle = level.title.replace(/^(Case \d+|Tutorial):\s*/i, "");
-    const badgeLabel = level.isTutorial ? "Tutorial" : `Case ${level.id}`;
+      const isLocked = idx > state.unlockedLevelIndex;
+      card.className = isLocked ? "level-card level-card-locked" : "level-card";
+      card.disabled = isLocked;
+      const shortTitle = level.title.replace(/^(Case \d+|Tutorial):\s*/i, "");
+      const badgeLabel = isLocked ? "🔒 Locked" : level.isTutorial ? "Tutorial" : `Case ${level.id}`;
+      const realClueCount = level.clues.filter((c) => !c.isMisleading).length;
       card.innerHTML = `
         <div class="level-card-top">
           <span class="level-icon">${getZoneIconSvg(level.theme.zoneType)}</span>
           <span class="level-num">${badgeLabel}</span>
         </div>
         <h3>${shortTitle}</h3>
-        <div class="level-loc">${level.location}</div>
+        <div class="level-loc">${isLocked ? "Complete previous case to unlock" : level.location}</div>
         <div class="level-meta">
-          <span>${level.clues.length} Clues</span>
+          <span>${realClueCount} Clues</span>
           <span>${level.timeLimit}s</span>
         </div>
       `;
-      card.addEventListener("click", () => {
-        state.totalScore = 0;
-        loadLevelBriefing(idx);
-      });
+      if (!isLocked) {
+        card.addEventListener("click", () => {
+          state.totalScore = 0;
+          loadLevelBriefing(idx);
+        });
+      }
       levelGrid.appendChild(card);
     });
   }
 
   function updateHUD() {
     const level = getCurrentLevel();
-    const taggedCount = state.clues.filter((c) => c.tagged).length;
+    const realClues = state.clues.filter((c) => !c.isMisleading);
+    const taggedCount = realClues.filter((c) => c.tagged).length;
 
     hudLevel.textContent =
       state.mode === "MENU" ? "—" : level.isTutorial ? "TUT" : `${level.id}/${window.GAME_LEVELS.length - 1}`;
-    hudClues.textContent = `${taggedCount} / ${state.clues.length}`;
+    hudClues.textContent = `${taggedCount} / ${realClues.length}`;
     if (evidenceCounter) {
-      evidenceCounter.textContent = `${taggedCount} / ${state.clues.length}`;
+      evidenceCounter.textContent = `${taggedCount} / ${realClues.length}`;
     }
     hudScore.textContent = `${state.totalScore + state.levelScore}`;
     hudTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
@@ -289,14 +297,23 @@
       state.totalScore += state.levelScore;
 
       const isLastLevel = state.levelIndex >= window.GAME_LEVELS.length - 1;
+      const unlockedNext = !isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex;
+      if (!isLastLevel && state.levelIndex + 1 > state.unlockedLevelIndex) {
+        state.unlockedLevelIndex = state.levelIndex + 1;
+        localStorage.setItem("pd_unlocked_index", String(state.unlockedLevelIndex));
+      }
+
       state.mode = isLastLevel ? "VICTORY" : "LEVEL_COMPLETE";
       SoundFX.win();
 
       resultEyebrow.textContent = isLastLevel ? "All Cases Solved" : "Case Closed";
       resultTitle.textContent = isLastLevel ? "Chief Pollution Detective!" : "Site Cleared!";
+      const nextLevel = !isLastLevel ? window.GAME_LEVELS[state.levelIndex + 1] : null;
+      const unlockNote =
+        unlockedNext && nextLevel ? ` Unlocked: ${nextLevel.title}!` : "";
       resultMessage.textContent = isLastLevel
-        ? `You uncovered every environmental violation across all ${window.GAME_LEVELS.length} sites (includes +${timeBonus} time bonus).`
-        : `All pollution sources tagged with ${Math.ceil(state.timeLeft)}s remaining (+${timeBonus} time bonus).`;
+        ? `You uncovered every environmental violation across all sites (+${timeBonus} time bonus).`
+        : `All real pollution sources tagged with ${Math.ceil(state.timeLeft)}s remaining (+${timeBonus} time bonus).${unlockNote}`;
       btnNextAction.textContent = isLastLevel ? "Play Again" : "Next Case";
     } else {
       state.mode = "GAME_OVER";
@@ -344,6 +361,13 @@
   function collectClueSample(clue) {
     clue.tagged = true;
     clue.highlightTimer = 0;
+    if (clue.isMisleading) {
+      SoundFX.scan();
+      spawnParticles(clue.x, clue.y, "#94a3b8", 12);
+      addFloatingText(clue.x, clue.y - 24, "False Alarm!", "#cbd5e1");
+      evidenceLog.textContent = `${clue.name} — ${clue.fact}`;
+      return;
+    }
     state.levelScore += clue.points;
     SoundFX.tag();
     spawnParticles(clue.x, clue.y, "#22c55e", 18);
@@ -368,7 +392,8 @@
     if (nearest) {
       collectClueSample(nearest);
       updateHUD();
-      if (state.clues.every((c) => c.tagged)) {
+      const realClues = state.clues.filter((c) => !c.isMisleading);
+      if (realClues.every((c) => c.tagged)) {
         setTimeout(() => {
           if (state.mode === "PLAYING") {
             endLevel(true);

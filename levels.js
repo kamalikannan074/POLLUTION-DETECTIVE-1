@@ -184,7 +184,7 @@ window.GAME_LEVELS = [
     title: "Case 2: Smoggy Alley",
     location: "Ironworks Industrial District",
     briefing:
-      "Air quality sensors spiked overnight near the old warehouses. Track down all 5 emissions and chemical violations while dodging drifting toxic smog clouds.",
+      "Air quality sensors spiked overnight near the old warehouses. Track down all 5 real pollution violations while ignoring misleading decoy signals!",
     timeLimit: 85,
     theme: {
       ground: "#262a34",
@@ -252,6 +252,28 @@ window.GAME_LEVELS = [
         radius: 25,
         points: 170,
         fact: "Closed-loop cooling systems prevent chemical coolant from entering city storm sewers."
+      },
+      {
+        id: "c2-decoy-steam",
+        type: "smokestack",
+        name: "Clean Steam Vent",
+        x: 380,
+        y: 120,
+        radius: 24,
+        points: 0,
+        isMisleading: true,
+        fact: "False alarm! This vent releases harmless water vapor, not toxic smoke."
+      },
+      {
+        id: "c2-decoy-rain",
+        type: "barrel",
+        name: "Sealed Rainwater Barrel",
+        x: 785,
+        y: 485,
+        radius: 24,
+        points: 0,
+        isMisleading: true,
+        fact: "False alarm! This barrel safely collects clean rainwater for landscaping."
       }
     ],
     hazards: [
