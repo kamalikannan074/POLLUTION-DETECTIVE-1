@@ -20,6 +20,7 @@
   const hudScore = document.getElementById("hudScore");
   const hudTime = document.getElementById("hudTime");
   const hudHealthBar = document.getElementById("hudHealthBar");
+  const evidenceCounter = document.getElementById("evidenceCounter");
   const evidenceLog = document.getElementById("evidenceLog");
 
   const btnMute = document.getElementById("btnMute");
@@ -196,6 +197,9 @@
 
     hudLevel.textContent = state.mode === "MENU" ? "—" : `${level.id}/${window.GAME_LEVELS.length}`;
     hudClues.textContent = `${taggedCount} / ${state.clues.length}`;
+    if (evidenceCounter) {
+      evidenceCounter.textContent = `${taggedCount} / ${state.clues.length}`;
+    }
     hudScore.textContent = `${state.totalScore + state.levelScore}`;
     hudTime.textContent = `${Math.max(0, Math.ceil(state.timeLeft))}s`;
 
@@ -253,7 +257,7 @@
     state.scanPulse.active = false;
     state.scanPulse.fieldTimer = 0;
 
-    evidenceLog.textContent = "Move near a pulsing pollution source and press Space or E to scan.";
+    evidenceLog.textContent = "Press Space to scan for clues, then press E near a pollution object to collect a sample.";
   }
 
   function startPlaying() {
@@ -332,6 +336,45 @@
     });
   }
 
+  function collectClueSample(clue) {
+    clue.tagged = true;
+    clue.highlightTimer = 0;
+    state.levelScore += clue.points;
+    SoundFX.tag();
+    spawnParticles(clue.x, clue.y, "#22c55e", 18);
+    addFloatingText(clue.x, clue.y - 24, `+${clue.points} Sample Collected!`, "#4ade80");
+    evidenceLog.textContent = `${clue.name} — ${clue.fact}`;
+  }
+
+  function investigateNearestClue() {
+    if (state.mode !== "PLAYING") return;
+
+    let nearest = null;
+    let nearestDist = Infinity;
+    for (const clue of state.clues) {
+      if (clue.tagged) continue;
+      const dist = Math.hypot(clue.x - state.player.x, clue.y - state.player.y);
+      if (dist <= SCAN_RANGE + clue.radius * 0.45 && dist < nearestDist) {
+        nearest = clue;
+        nearestDist = dist;
+      }
+    }
+
+    if (nearest) {
+      collectClueSample(nearest);
+      updateHUD();
+      if (state.clues.every((c) => c.tagged)) {
+        setTimeout(() => {
+          if (state.mode === "PLAYING") {
+            endLevel(true);
+          }
+        }, 450);
+      }
+    } else {
+      addFloatingText(state.player.x, state.player.y - 26, "No clue nearby", "#f59e0b");
+    }
+  }
+
   function triggerScan() {
     if (state.mode !== "PLAYING") return;
 
@@ -343,22 +386,16 @@
     state.scanPulse.fieldTimer = 0.95;
     spawnParticles(state.player.x, state.player.y, "#38bdf8", 10);
 
-    let taggedAny = false;
     let detectedAny = false;
+    let inCollectRange = false;
     for (const clue of state.clues) {
       if (clue.tagged) continue;
-      const dx = clue.x - state.player.x;
-      const dy = clue.y - state.player.y;
-      const dist = Math.hypot(dx, dy);
+      const dist = Math.hypot(clue.x - state.player.x, clue.y - state.player.y);
       if (dist <= SCAN_RANGE + clue.radius * 0.45) {
-        clue.tagged = true;
-        clue.highlightTimer = 0;
-        taggedAny = true;
-        state.levelScore += clue.points;
-        SoundFX.tag();
-        spawnParticles(clue.x, clue.y, "#22c55e", 18);
-        addFloatingText(clue.x, clue.y - 24, `+${clue.points} ${clue.name}`, "#4ade80");
-        evidenceLog.textContent = `${clue.name}: ${clue.fact}`;
+        clue.highlightTimer = 3.5;
+        detectedAny = true;
+        inCollectRange = true;
+        spawnParticles(clue.x, clue.y, "#38bdf8", 10);
       } else if (dist <= DETECT_RANGE) {
         clue.highlightTimer = 3.0;
         detectedAny = true;
@@ -366,22 +403,15 @@
       }
     }
 
-    if (!taggedAny && detectedAny) {
+    if (inCollectRange) {
+      addFloatingText(state.player.x, state.player.y - 26, "Press E to collect!", "#4ade80");
+    } else if (detectedAny) {
       addFloatingText(state.player.x, state.player.y - 26, "Clue Detected! Move closer", "#38bdf8");
-    } else if (!taggedAny) {
+    } else {
       addFloatingText(state.player.x, state.player.y - 26, "Scanning...", "#38bdf8");
     }
 
     updateHUD();
-
-    // Check if all clues in current level are tagged
-    if (state.clues.every((c) => c.tagged)) {
-      setTimeout(() => {
-        if (state.mode === "PLAYING") {
-          endLevel(true);
-        }
-      }, 450);
-    }
   }
 
   // Sprite-based Collision Helpers (Circle vs Rect & Circle vs Circle)
@@ -1115,7 +1145,7 @@
           ctx.fillStyle = "#fef08a";
           ctx.font = "bold 12px Segoe UI, sans-serif";
           ctx.textAlign = "center";
-          ctx.fillText("SPACE / E: Scan", clue.x, clue.y - clue.radius - 10);
+          ctx.fillText("E: Collect Sample", clue.x, clue.y - clue.radius - 10);
         }
       }
     }
@@ -1349,8 +1379,11 @@
       if (state.mode === "PLAYING") e.preventDefault();
     }
 
-    if ((e.code === "Space" || e.code === "KeyE") && !e.repeat) {
+    if (e.code === "Space" && !e.repeat) {
       triggerScan();
+    }
+    if (e.code === "KeyE" && !e.repeat) {
+      investigateNearestClue();
     }
     if ((e.code === "KeyP" || e.code === "Escape") && !e.repeat) {
       if (state.mode === "PLAYING" || state.mode === "PAUSED") {
