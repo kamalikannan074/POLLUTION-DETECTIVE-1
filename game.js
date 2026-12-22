@@ -20,6 +20,9 @@
   const hudScore = document.getElementById("hudScore");
   const hudTime = document.getElementById("hudTime");
   const hudHealthBar = document.getElementById("hudHealthBar");
+  const evWater = document.getElementById("evWater");
+  const evSoil = document.getElementById("evSoil");
+  const evAir = document.getElementById("evAir");
   const evidenceCounter = document.getElementById("evidenceCounter");
   const evidenceLog = document.getElementById("evidenceLog");
 
@@ -209,10 +212,37 @@
     });
   }
 
+  function getClueCategory(clue) {
+    if (clue.category) return clue.category;
+    if (clue.type === "pipe" || (clue.name && /river|water|foam|bilge/i.test(clue.name))) return "water";
+    if (clue.type === "smokestack" || clue.type === "exhaust") return "air";
+    return "soil";
+  }
+
   function updateHUD() {
     const level = getCurrentLevel();
     const realClues = state.clues.filter((c) => !c.isMisleading);
     const taggedCount = realClues.filter((c) => c.tagged).length;
+
+    const cats = { water: { done: 0, total: 0 }, soil: { done: 0, total: 0 }, air: { done: 0, total: 0 } };
+    realClues.forEach((c) => {
+      const cat = getClueCategory(c);
+      cats[cat].total += 1;
+      if (c.tagged) cats[cat].done += 1;
+    });
+
+    if (evWater) {
+      evWater.textContent = `💧 Water ${cats.water.done}/${cats.water.total}`;
+      evWater.classList.toggle("ev-cat-done", cats.water.total > 0 && cats.water.done === cats.water.total);
+    }
+    if (evSoil) {
+      evSoil.textContent = `🌱 Soil ${cats.soil.done}/${cats.soil.total}`;
+      evSoil.classList.toggle("ev-cat-done", cats.soil.total > 0 && cats.soil.done === cats.soil.total);
+    }
+    if (evAir) {
+      evAir.textContent = `💨 Air ${cats.air.done}/${cats.air.total}`;
+      evAir.classList.toggle("ev-cat-done", cats.air.total > 0 && cats.air.done === cats.air.total);
+    }
 
     hudLevel.textContent =
       state.mode === "MENU" ? "—" : level.isTutorial ? "TUT" : `${level.id}/${window.GAME_LEVELS.length - 1}`;
@@ -379,11 +409,12 @@
       evidenceLog.textContent = `${clue.name} — ${clue.fact}`;
       return;
     }
+    const cat = getClueCategory(clue).toUpperCase();
     state.levelScore += clue.points;
     SoundFX.tag();
     spawnParticles(clue.x, clue.y, "#22c55e", 18);
-    addFloatingText(clue.x, clue.y - 24, `+${clue.points} Sample Collected!`, "#4ade80");
-    evidenceLog.textContent = `${clue.name} — ${clue.fact}`;
+    addFloatingText(clue.x, clue.y - 24, `+${clue.points} [${cat}]`, "#4ade80");
+    evidenceLog.textContent = `[${cat}] ${clue.name} — ${clue.fact}`;
   }
 
   function openSourceComparison(level) {

@@ -384,7 +384,12 @@
 
       <!-- Evidence / Clue Log Bar -->
       <aside class="evidence-bar" aria-live="polite">
-        <div class="evidence-label">🧪 Evidence (<span id="evidenceCounter">0 / 0</span>):</div>
+        <div class="evidence-categories">
+          <span class="ev-cat ev-cat-water" id="evWater">💧 Water 0/0</span>
+          <span class="ev-cat ev-cat-soil" id="evSoil">🌱 Soil 0/0</span>
+          <span class="ev-cat ev-cat-air" id="evAir">💨 Air 0/0</span>
+        </div>
+        <div class="evidence-label">Total (<span id="evidenceCounter">0 / 0</span>):</div>
         <div class="evidence-text" id="evidenceLog">Press Space to scan for clues, then press E near a pollution object to collect a sample.</div>
       </aside>
     </main>
