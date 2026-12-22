@@ -33,7 +33,11 @@
   const overlayEvidenceGuide = document.getElementById("overlayEvidenceGuide");
   const overlayBriefing = document.getElementById("overlayBriefing");
   const overlayPause = document.getElementById("overlayPause");
+  const overlayCompare = document.getElementById("overlayCompare");
   const overlayResult = document.getElementById("overlayResult");
+  const comparePrompt = document.getElementById("comparePrompt");
+  const compareOptions = document.getElementById("compareOptions");
+  const compareFeedback = document.getElementById("compareFeedback");
   const levelGrid = document.getElementById("levelGrid");
 
   const briefingLocation = document.getElementById("briefingLocation");
@@ -132,6 +136,7 @@
     clues: [],
     hazards: [],
     obstacles: [],
+    movingObstacles: [],
     particles: [],
     floatingTexts: [],
     scanPulse: { active: false, x: 0, y: 0, radius: 0, maxRadius: DETECT_RANGE, fieldTimer: 0 }
@@ -150,6 +155,7 @@
       overlayEvidenceGuide,
       overlayBriefing,
       overlayPause,
+      overlayCompare,
       overlayResult
     ].forEach((el) => {
       el.classList.toggle("active", el === targetOverlay);
@@ -260,6 +266,7 @@
     state.player.walkCycle = 0;
 
     state.obstacles = level.obstacles.map((o) => ({ ...o }));
+    state.movingObstacles = (level.movingObstacles || []).map((m) => ({ ...m }));
     state.clues = level.clues.map((c) => ({ ...c, tagged: false, highlightTimer: 0 }));
     state.hazards = level.hazards.map((h) => ({ ...h }));
     state.particles = [];
@@ -375,6 +382,41 @@
     evidenceLog.textContent = `${clue.name} — ${clue.fact}`;
   }
 
+  function openSourceComparison(level) {
+    state.mode = "COMPARE";
+    comparePrompt.textContent = level.sourceIdentification.prompt;
+    compareFeedback.textContent = "";
+    compareOptions.innerHTML = "";
+
+    level.sourceIdentification.options.forEach((opt) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "compare-btn";
+      btn.textContent = opt.label;
+      btn.addEventListener("click", () => {
+        if (opt.id === level.sourceIdentification.correctId) {
+          SoundFX.win();
+          compareFeedback.style.color = "#4ade80";
+          compareFeedback.textContent = opt.reason;
+          state.levelScore += 200;
+          setTimeout(() => {
+            if (state.mode === "COMPARE") {
+              endLevel(true);
+            }
+          }, 900);
+        } else {
+          SoundFX.hit();
+          compareFeedback.style.color = "#fbbf24";
+          compareFeedback.textContent = opt.reason;
+        }
+      });
+      compareOptions.appendChild(btn);
+    });
+
+    showOverlay(overlayCompare);
+    updateHUD();
+  }
+
   function investigateNearestClue() {
     if (state.mode !== "PLAYING") return;
 
@@ -394,9 +436,14 @@
       updateHUD();
       const realClues = state.clues.filter((c) => !c.isMisleading);
       if (realClues.every((c) => c.tagged)) {
+        const level = getCurrentLevel();
         setTimeout(() => {
           if (state.mode === "PLAYING") {
-            endLevel(true);
+            if (level.sourceIdentification) {
+              openSourceComparison(level);
+            } else {
+              endLevel(true);
+            }
           }
         }, 450);
       }
@@ -582,6 +629,16 @@
           cancelInwardVelocity(res.nx, res.ny);
         }
       }
+
+      // 4. Moving obstacles (vans, barges)
+      for (const m of state.movingObstacles) {
+        const res = resolveCircleRect(state.player.x, state.player.y, PLAYER_RADIUS, m);
+        if (res.hit) {
+          state.player.x = res.x;
+          state.player.y = res.y;
+          cancelInwardVelocity(res.nx, res.ny);
+        }
+      }
     }
   }
 
@@ -647,6 +704,15 @@
 
     state.player.x += state.player.vx * dt;
     state.player.y += state.player.vy * dt;
+
+    // Update moving obstacles
+    for (const m of state.movingObstacles) {
+      m.x += m.vx * dt;
+      if (m.x < m.minX || m.x + m.w > m.maxX) {
+        m.vx *= -1;
+        m.x = Math.max(m.minX, Math.min(m.maxX - m.w, m.x));
+      }
+    }
 
     // Resolve sprite-based collisions with obstacles, environment objects, and solid props
     resolvePlayerCollisions(getCurrentLevel());
@@ -1182,6 +1248,38 @@
     }
   }
 
+  function drawMovingObstacles() {
+    for (const m of state.movingObstacles) {
+      ctx.save();
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.fillRect(m.x + 3, m.y + 4, m.w, m.h);
+
+      if (m.kind === "truck") {
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.roundRect(m.x, m.y, m.w, m.h, 5);
+        ctx.fill();
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillRect(m.x + (m.vx >= 0 ? m.w - 14 : 4), m.y + 5, 10, m.h - 10);
+      } else {
+        ctx.fillStyle = "#475569";
+        ctx.beginPath();
+        ctx.roundRect(m.x, m.y, m.w, m.h, 6);
+        ctx.fill();
+        ctx.fillStyle = "#f59e0b";
+        ctx.fillRect(m.x + 8, m.y + 5, m.w - 16, m.h - 10);
+      }
+
+      if (m.label) {
+        ctx.fillStyle = "#0f172a";
+        ctx.font = "700 9px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(m.label, m.x + m.w / 2, m.y + m.h / 2 + 3);
+      }
+      ctx.restore();
+    }
+  }
+
   function drawHazards() {
     for (const h of state.hazards) {
       const wobble = Math.sin(state.elapsed * 5 + h.x) * 3;
@@ -1424,6 +1522,7 @@
     const level = getCurrentLevel();
     drawBackground(level);
     drawObstacles();
+    drawMovingObstacles();
     drawHazards();
     drawClues();
     drawScanPulse();

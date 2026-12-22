@@ -176,7 +176,20 @@ window.GAME_LEVELS = [
     hazards: [
       { x: 430, y: 300, radius: 30, vx: 60, vy: 0, minX: 280, maxX: 630, damage: 18, kind: "sludge" },
       { x: 445, y: 470, radius: 26, vx: 0, vy: 45, minY: 405, maxY: 530, damage: 15, kind: "fumes" }
-    ]
+    ],
+    movingObstacles: [
+      { x: 320, y: 168, w: 58, h: 28, vx: 95, minX: 190, maxX: 590, kind: "truck", label: "Waste Van" },
+      { x: 350, y: 266, w: 66, h: 24, vx: -75, minX: 300, maxX: 595, kind: "barge", label: "River Barge" }
+    ],
+    sourceIdentification: {
+      prompt: "Compare the collected samples and pollution trails. Which site is the primary source of the chemical foam & heavy metals?",
+      options: [
+        { id: "valley", label: "Valley Factory", reason: "It emits river dye, but the chemical barrel & foam trails point elsewhere." },
+        { id: "dye", label: "Dye Annex", reason: "Correct! Both the leaking chemical barrels and the south foam trail trace directly to Dye Annex." },
+        { id: "pine", label: "Pine Ridge Woods", reason: "Healthy forest zone — no industrial discharge detected." }
+      ],
+      correctId: "dye"
+    }
   },
 
   {
